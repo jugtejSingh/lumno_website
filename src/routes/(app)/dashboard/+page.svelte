@@ -5,6 +5,10 @@
 	import Badge from '$lib/components/utils/Badge.svelte';
 	import Button from '$lib/components/utils/Button.svelte';
 	import Dialog from '$lib/components/utils/Dialog.svelte';
+	import WelcomeBanner from '$lib/components/Dashboard/WelcomeBanner.svelte';
+
+	// left-edge strip colours cycle seafoam → blueberry → yellow down the list
+	const stripColours = ['var(--plum-500)', 'var(--berry-500)', 'var(--coral-400)'];
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -13,10 +17,7 @@
 </script>
 
 <div class="dashboard">
-	<div class="greeting">
-		<div class="greeting-title">Good afternoon, {data.therapistName.split(' ')[0]}</div>
-		<div class="greeting-sub">You have {data.todayCount} sessions today</div>
-	</div>
+	<WelcomeBanner firstName={data.therapistName.split(' ')[0]} todayCount={data.todayCount} />
 
 	<div class="stat-row">
 		{#each data.stats as stat (stat.label)}
@@ -33,8 +34,13 @@
 	<div>
 		<div class="section-title">Upcoming sessions</div>
 		<div class="session-list">
-			{#each data.upcoming as session (session.id)}
+			{#each data.upcoming as session, index (session.id)}
 				<Card interactive>
+					<span
+						class="session-strip"
+						style="background: {stripColours[index % stripColours.length]}"
+						aria-hidden="true"
+					></span>
 					<div class="session-row">
 						<a class="session-link" href={session.calendarHref}>
 							<Avatar name={session.name} />
@@ -78,22 +84,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 24px;
-		max-width: 960px;
-	}
-
-	.greeting-title {
-		font-family: var(--font-display);
-		font-weight: 600;
-		font-size: clamp(28px, 6vw, 40px);
-		color: var(--text-primary);
-	}
-
-	.greeting-sub {
-		font-family: var(--font-display);
-		font-weight: 600;
-		font-size: clamp(18px, 4vw, 22px);
-		color: var(--text-link);
-		margin-top: 2px;
+		max-width: 1100px;
 	}
 
 	.stat-row {
@@ -153,16 +144,28 @@
 	}
 
 	.section-title {
-		font-size: 18px;
-		font-weight: 700;
-		margin-bottom: 10px;
+		font-family: var(--font-display);
+		font-size: 24px;
+		line-height: 32px;
+		font-weight: 600;
+		letter-spacing: -0.01em;
+		margin-bottom: 14px;
 		color: var(--text-primary);
 	}
 
 	.session-list {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: 16px;
+	}
+
+	.session-strip {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 0;
+		width: 8px;
+		border-radius: var(--radius-xl) 0 0 var(--radius-xl);
 	}
 
 	.session-row {
@@ -201,6 +204,8 @@
 	}
 
 	.session-name {
+		font-size: 18px;
+		line-height: 26px;
 		font-weight: 700;
 		color: var(--text-primary);
 	}

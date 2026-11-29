@@ -45,6 +45,10 @@
 		--accent: var(--citrus-300);
 	}
 
+	.accent-berry {
+		--accent: var(--berry-300);
+	}
+
 	.icon {
 		width: 48px;
 		height: 48px;
@@ -53,9 +57,7 @@
 		justify-content: center;
 		background: var(--accent);
 		color: var(--text-primary);
-		border: 1px solid var(--outline);
-		border-radius: var(--radius-md);
-		box-shadow: var(--shadow-xs);
+		border-radius: var(--radius-pill);
 	}
 
 	.icon svg {

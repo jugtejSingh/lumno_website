@@ -259,7 +259,7 @@
 										})}
 									</div>
 									{#if n.sessionLabel}
-										<Tag color="plum">Session: {n.sessionLabel}</Tag>
+										<Tag color="berry">Session: {n.sessionLabel}</Tag>
 									{/if}
 								</div>
 								<div class="note-summary">{n.description ?? excerpt(n.body)}</div>
@@ -331,7 +331,7 @@
 									</div>
 									<div class="shared-tags">
 										{#if n.sessionLabel}
-											<Tag color="plum">Session: {n.sessionLabel}</Tag>
+											<Tag color="berry">Session: {n.sessionLabel}</Tag>
 										{/if}
 										<Tag color="sage">Visible to client</Tag>
 									</div>

@@ -12,10 +12,11 @@
 <style>
 	.week {
 		padding: clamp(40px, 6vw, 64px) max(clamp(16px, 5vw, 48px), calc((100% - 1200px) / 2));
-		/* full-width band to break up the page background */
+		/* inset rounded band to break up the page background */
+		margin: 16px clamp(8px, 2vw, 24px);
+		border-radius: var(--radius-2xl);
 		background: var(--surface-sunken);
-		border-top: 1px solid var(--outline);
-		border-bottom: 1px solid var(--outline);
+		box-shadow: var(--shadow-sm);
 	}
 
 	.week-heading {
@@ -27,7 +28,8 @@
 		font-family: var(--font-display);
 		color: var(--text-primary);
 		margin: 0;
-		font-weight: 600;
+		font-weight: 700;
+		letter-spacing: -0.015em;
 		font-size: clamp(26px, 5vw, 36px);
 	}
 </style>

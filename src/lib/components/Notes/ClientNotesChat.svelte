@@ -180,7 +180,7 @@
 		flex-shrink: 0;
 		border: 1px solid var(--outline);
 		border-radius: var(--radius-xs);
-		background: var(--plum-300);
+		background: var(--berry-300);
 		box-shadow: var(--shadow-xs);
 		font-size: 18px;
 		font-weight: 700;

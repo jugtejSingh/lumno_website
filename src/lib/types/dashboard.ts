@@ -1,7 +1,7 @@
 export type DashboardStat = {
 	label: string;
 	value: string;
-	accent: 'plum' | 'coral' | 'citrus' | 'sage';
+	accent: 'plum' | 'coral' | 'citrus' | 'sage' | 'berry';
 	delta?: string;
 };
 

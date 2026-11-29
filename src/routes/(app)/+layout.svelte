@@ -108,8 +108,8 @@
 	.sidebar {
 		width: 220px;
 		flex-shrink: 0;
-		border-right: 1px solid var(--border-subtle);
 		background: var(--surface-canvas);
+		box-shadow: 4px 0 20px -2px rgb(54 40 40 / 0.05);
 		/* spacing shrinks with window height so every link fits without a scrollbar;
 		   full-size values kick in from ~800px tall */
 		padding: clamp(8px, 2vh, 16px) 16px;
@@ -200,14 +200,16 @@
 		align-items: center;
 		justify-content: space-between;
 		padding: 16px clamp(16px, 4vw, 24px);
-		border-bottom: 1px solid var(--border-subtle);
-		background-color: var(--surface-canvas);
+		background-color: rgb(255 248 247 / 0.9);
+		backdrop-filter: blur(16px);
+		box-shadow: 0 4px 20px -2px rgb(54 40 40 / 0.05);
 	}
 
 	.app-header-title {
 		font-family: var(--font-display);
-		font-weight: 600;
-		font-size: 20px;
+		font-weight: 700;
+		font-size: 22px;
+		letter-spacing: -0.01em;
 		color: var(--text-primary);
 	}
 

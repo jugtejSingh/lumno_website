@@ -11,9 +11,12 @@
 
 <style>
 	.cta-band {
-		background: var(--plum-300);
-		border-top: 1px solid var(--outline);
-		border-bottom: 1px solid var(--outline);
+		position: relative;
+		overflow: hidden;
+		margin: 16px clamp(8px, 2vw, 24px);
+		border-radius: var(--radius-2xl);
+		background: var(--gradient-banner);
+		box-shadow: var(--shadow-sm);
 		color: var(--text-primary);
 		padding: clamp(44px, 8vw, 64px) clamp(16px, 5vw, 48px);
 		text-align: center;
@@ -21,7 +24,8 @@
 
 	.cta-text {
 		font-family: var(--font-display);
-		font-weight: 600;
+		font-weight: 700;
+		letter-spacing: -0.015em;
 		font-size: clamp(24px, 5vw, 32px);
 	}
 

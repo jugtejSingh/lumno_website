@@ -9,7 +9,7 @@
 	const POINTS: {
 		title: string;
 		body: string;
-		accent: 'plum' | 'coral' | 'sage' | 'citrus';
+		accent: 'plum' | 'coral' | 'sage' | 'citrus' | 'berry';
 		visual: Component;
 	}[] = [
 		{
@@ -33,7 +33,7 @@
 		{
 			title: 'Confidential data never leaves',
 			body: 'Session notes and client records stay encrypted inside Lumno. They never go to Google, Razorpay or anyone else, unless you ask AI for help. Nothing is ever sold.',
-			accent: 'citrus',
+			accent: 'berry',
 			visual: NeverSoldVisual
 		}
 	];
@@ -145,7 +145,7 @@
 	}
 
 	.more a:hover {
-		text-decoration: underline var(--plum-500);
+		text-decoration: underline var(--berry-500);
 		text-underline-offset: 5px;
 	}
 
@@ -163,6 +163,10 @@
 
 	.accent-citrus {
 		--accent: var(--citrus-300);
+	}
+
+	.accent-berry {
+		--accent: var(--berry-300);
 	}
 
 	@media (max-width: 720px) {

@@ -6,8 +6,8 @@
 	const sent = [
 		{ what: 'Session tomorrow', who: 'Priya', channel: 'WhatsApp', tone: 'sage' },
 		{ what: 'Payment due', who: 'Maria', channel: 'WhatsApp', tone: 'sage' },
-		{ what: 'Session tomorrow', who: 'Dev', channel: 'Email', tone: 'plum' },
-		{ what: 'Time to book again?', who: 'Sana', channel: 'Email', tone: 'plum' }
+		{ what: 'Session tomorrow', who: 'Dev', channel: 'Email', tone: 'berry' },
+		{ what: 'Time to book again?', who: 'Sana', channel: 'Email', tone: 'berry' }
 	];
 </script>
 

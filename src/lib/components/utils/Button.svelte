@@ -44,7 +44,7 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius-pill);
 		border: 1px solid transparent;
 		box-shadow: var(--shadow-xs);
 		cursor: pointer;

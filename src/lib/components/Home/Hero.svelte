@@ -36,13 +36,52 @@
 </section>
 
 <style>
+	/* gradient "welcome" banner with two soft blurred glows behind the copy */
 	.hero {
+		position: relative;
+		overflow: hidden;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		align-items: center;
 		gap: clamp(32px, 4vw, 48px);
+		margin: clamp(12px, 2vw, 24px) clamp(8px, 2vw, 24px) 16px;
+		border-radius: var(--radius-2xl);
+		background: var(--gradient-banner);
+		box-shadow: var(--shadow-sm);
 		/* side padding matches Nav (same 1200px cap) so the hero lines up with the logo and last button */
-		padding: clamp(40px, 6vw, 72px) max(clamp(16px, 5vw, 48px), calc((100% - 1200px) / 2));
+		padding: clamp(40px, 6vw, 72px) max(clamp(16px, 4vw, 40px), calc((100% - 1200px) / 2));
+	}
+
+	.hero::before,
+	.hero::after {
+		content: '';
+		position: absolute;
+		border-radius: var(--radius-pill);
+		pointer-events: none;
+	}
+
+	.hero::before {
+		right: -48px;
+		top: -48px;
+		width: 280px;
+		height: 280px;
+		background: rgb(253 230 138 / 0.35);
+		filter: blur(48px);
+	}
+
+	.hero::after {
+		left: 40%;
+		bottom: -64px;
+		width: 220px;
+		height: 220px;
+		background: rgb(92 207 168 / 0.35);
+		filter: blur(36px);
+	}
+
+	.hero-copy,
+	.hero-side {
+		position: relative;
+		z-index: 1;
 	}
 
 	.hero-copy,
@@ -80,11 +119,16 @@
 	}
 
 	.eyebrow {
-		font-size: 13px;
-		font-weight: 600;
+		display: inline-flex;
+		padding: 4px 16px;
+		border-radius: var(--radius-pill);
+		background: var(--surface-card);
+		box-shadow: var(--shadow-sm);
+		font-size: 12px;
+		font-weight: 700;
 		letter-spacing: 0.05em;
 		text-transform: uppercase;
-		color: var(--coral-700);
+		color: var(--berry-600);
 		margin-bottom: 16px;
 	}
 
@@ -92,17 +136,17 @@
 		font-family: var(--font-display);
 		color: var(--text-primary);
 		margin: 0;
-		font-weight: 600;
+		font-weight: 700;
 		font-size: clamp(34px, 4vw, 52px);
 		line-height: var(--lh-tight);
 		letter-spacing: -0.02em;
 		text-wrap: balance;
 	}
 
+	/* Bricolage has no true italic, so the accent line is carried by colour alone */
 	.italic-accent {
-		font-style: italic;
-		font-weight: 500;
-		color: var(--text-link);
+		font-weight: 700;
+		color: var(--plum-600);
 	}
 
 	.lede {
@@ -128,6 +172,15 @@
 		margin: 18px 0 0;
 		font-size: 14px;
 		color: var(--text-secondary);
+	}
+
+	.facts li {
+		padding: 4px 14px;
+		border-radius: var(--radius-pill);
+		background: rgb(255 255 255 / 0.7);
+		font-size: 12px;
+		font-weight: 700;
+		letter-spacing: 0.02em;
 	}
 
 </style>

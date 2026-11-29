@@ -32,7 +32,7 @@
 	<h3>Linking a note to a session</h3>
 	<p>
 		When you write a note, <strong>Link a session</strong> lets you choose one of that client's past
-		sessions. The note card then shows a <Tag color="plum">Session: …</Tag> tag, so your notes build
+		sessions. The note card then shows a <Tag color="berry">Session: …</Tag> tag, so your notes build
 		a timeline you can follow session by session.
 	</p>
 	<p>

@@ -30,15 +30,23 @@
 		--accent: var(--citrus-300);
 	}
 
+	.accent-berry {
+		--accent: var(--berry-300);
+	}
+
 	.tile {
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
-		padding: 18px;
+		padding: 22px;
 		background: var(--surface-card);
-		border: 1px solid var(--outline);
-		border-radius: var(--radius-lg);
+		border-radius: var(--radius-xl);
 		box-shadow: var(--shadow-sm);
+		transition: box-shadow var(--duration-base) ease-out;
+	}
+
+	.tile:hover {
+		box-shadow: var(--shadow-md);
 	}
 
 	.span-1 {

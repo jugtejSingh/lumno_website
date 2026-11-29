@@ -38,14 +38,14 @@ export const featureRows: Feature[][] = [
 			name: 'Session reminders',
 			line: 'WhatsApp a day before, or email. Fewer no-shows.',
 			icon: 'reminders',
-			accent: 'citrus',
+			accent: 'berry',
 			span: 1
 		},
 		{
 			name: 'Check-ins',
 			line: 'A gentle email at day 14 and 28 if someone stops booking.',
 			icon: 'reminders',
-			accent: 'citrus',
+			accent: 'berry',
 			span: 1
 		},
 		{
@@ -121,7 +121,7 @@ export const featureRows: Feature[][] = [
 			name: 'Intake forms',
 			line: 'Build your own form, share one link, and turn a reply into a client in one click.',
 			icon: 'clients',
-			accent: 'citrus',
+			accent: 'berry',
 			span: 2
 		}
 	],
@@ -130,21 +130,21 @@ export const featureRows: Feature[][] = [
 			name: 'Client profiles',
 			line: 'Sessions, notes and balance for each client.',
 			icon: 'clients',
-			accent: 'citrus',
+			accent: 'berry',
 			span: 1
 		},
 		{
 			name: 'Client portal',
 			line: 'Clients book, pay and read what you share from their own login.',
 			icon: 'clients',
-			accent: 'citrus',
+			accent: 'berry',
 			span: 1
 		},
 		{
 			name: 'Shared resources',
 			line: "Worksheets and links that stay in your client's portal.",
 			icon: 'clients',
-			accent: 'citrus',
+			accent: 'berry',
 			span: 1
 		},
 		{

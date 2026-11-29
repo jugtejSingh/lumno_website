@@ -130,7 +130,7 @@
 	}
 
 	.cell.today .cell-num {
-		color: var(--plum-700);
+		color: var(--berry-600);
 	}
 
 	/* phones: 7 columns stay, cells go square with a centred number */

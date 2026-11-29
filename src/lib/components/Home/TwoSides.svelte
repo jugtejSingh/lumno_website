@@ -262,6 +262,10 @@
 		background: var(--coral-300);
 	}
 
+	.face :global(.chip-berry) {
+		background: var(--berry-300);
+	}
+
 	.face :global(.chip-plum) {
 		background: var(--plum-300);
 	}

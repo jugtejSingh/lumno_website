@@ -52,9 +52,10 @@
 <style>
 	.testimonials {
 		padding: clamp(40px, 6vw, 64px) max(clamp(16px, 5vw, 48px), calc((100% - 1200px) / 2));
+		margin: 16px clamp(8px, 2vw, 24px);
+		border-radius: var(--radius-2xl);
 		background: var(--citrus-300);
-		border-top: 1px solid var(--outline);
-		border-bottom: 1px solid var(--outline);
+		box-shadow: var(--shadow-sm);
 	}
 
 	.testimonials-heading {

@@ -17,21 +17,23 @@
 		/* tightens on short windows so the sidebar never needs to scroll */
 		padding: clamp(4px, 1vh, 8px) 12px;
 		border: 1px solid transparent;
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius-pill);
 		font-size: 14px;
-		font-weight: 500;
+		font-weight: 700;
+		letter-spacing: 0.01em;
 		color: var(--text-secondary);
+		transition: background-color var(--duration-fast) ease-out;
 	}
 
 	.nav-item:hover {
-		background: var(--surface-app);
+		background: var(--beige-300);
 		color: var(--text-primary);
 	}
 
 	.nav-item.active {
-		background: var(--coral-100);
-		color: var(--coral-700);
-		font-weight: 600;
+		background: var(--coral-400);
+		color: var(--text-on-accent);
+		box-shadow: var(--shadow-glow-yellow);
 	}
 
 	/* actions, not destinations: lighter, never "active", no coral hover */
@@ -42,7 +44,7 @@
 	}
 
 	.tone-quiet:hover {
-		background: var(--surface-app);
+		background: var(--beige-300);
 		color: var(--text-primary);
 	}
 

@@ -129,7 +129,7 @@
 		<div class="legend">
 			<span class="legend-group">
 				<span class="legend-title">Sessions</span>
-				<span class="legend-chip" style="background: var(--plum-400)">In person</span>
+				<span class="legend-chip" style="background: var(--berry-400)">In person</span>
 				<span class="legend-chip" style="background: var(--citrus-400)">Online</span>
 				<span class="legend-chip legend-done" style="background: var(--beige-600)">Done</span>
 				<span class="legend-chip legend-cancelled" style="background: var(--beige-300)">Cancelled</span>

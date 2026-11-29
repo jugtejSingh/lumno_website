@@ -6,11 +6,11 @@
 
 	const SCATTER: Scatter[] = [
 		{ tilt: -4, x: -6, y: 4, tone: 'var(--citrus-300)' },
-		{ tilt: 3, x: 10, y: -6, tone: 'var(--coral-300)' },
+		{ tilt: 3, x: 10, y: -6, tone: 'var(--berry-300)' },
 		{ tilt: 2, x: 4, y: 2, tone: 'var(--surface-card)' },
 		{ tilt: -3, x: -2, y: -10, tone: 'var(--plum-300)' },
 		{ tilt: -2, x: 12, y: 0, tone: 'var(--coral-300)' },
-		{ tilt: 4, x: -8, y: -8, tone: 'var(--citrus-300)' },
+		{ tilt: 4, x: -8, y: -8, tone: 'var(--berry-300)' },
 		{ tilt: -1, x: 6, y: -4, tone: 'var(--surface-card)' }
 	];
 

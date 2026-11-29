@@ -28,8 +28,8 @@
 		text-decoration: none;
 		color: inherit;
 		background: var(--surface-card);
-		border: 1px solid var(--border-subtle);
-		border-radius: var(--radius-lg);
+		border: 1px solid transparent;
+		border-radius: var(--radius-xl);
 		box-shadow: var(--shadow-sm);
 		padding: 24px;
 		position: relative;
@@ -44,7 +44,6 @@
 	@media (hover: hover) {
 		.card.interactive:hover {
 			text-decoration: none;
-			border-color: var(--border-strong);
 			box-shadow: var(--shadow-md);
 		}
 	}

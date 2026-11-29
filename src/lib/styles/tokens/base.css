@@ -3,6 +3,6 @@ html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 body{background:var(--surface-app);color:var(--text-primary);font-family:var(--font-body)}
 a{color:var(--text-link);text-decoration:none}
 a:hover{color:var(--text-link-hover);text-decoration:underline;text-underline-offset:3px}
-::selection{background:var(--plum-300);color:var(--beige-900)}
-input[type=checkbox],input[type=radio]{accent-color:var(--coral-500)}
+::selection{background:var(--coral-400);color:var(--coral-700)}
+input[type=checkbox],input[type=radio]{accent-color:var(--plum-600)}
 :focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}

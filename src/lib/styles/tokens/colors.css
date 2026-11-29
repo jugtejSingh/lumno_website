@@ -1,84 +1,95 @@
 :root{
-/* Cozy skin — warm peach desktop, thick warm-brown outlines, tight palette:
-   peach + cream/white neutrals, one warm orange, one dusty pink, one muted sky blue.
+/* Bloom skin — seafoam-white surfaces, buttercup yellow primary, seafoam green, mint green.
    Scale names are kept from the previous skin so components need no rewiring:
-   beige = peach→brown neutrals, coral = warm orange, plum = dusty pink, sage = warm moss green (done / paid / online),
-   citrus = soft apricot (warnings/highlights, stays inside the orange family). */
+   beige = seafoam-white→green charcoal neutrals, coral = buttercup yellow (primary),
+   plum = seafoam, berry = blueberry (occasional third pop: logo, avatars),
+   sage = mint green (done / paid / online),
+   citrus = honey (warnings/highlights). */
 
-/* ---- Beige / neutral scale (cream → peach → warm brown) ---- */
---beige-0:#FFFDF8;
---beige-50:#FFF5EB;
---beige-100:#FCE7D5;
---beige-200:#F8D9C2;
---beige-300:#EFC4A6;
---beige-400:#D69C78;
---beige-500:#B27350;
---beige-600:#8B4A2B;
---beige-700:#6E3821;
---beige-800:#4F2717;
---beige-900:#35190E;
+/* ---- Beige / neutral scale (seafoam white → green charcoal) ---- */
+--beige-0:#FFFFFF;
+--beige-50:#F4FCF9;
+--beige-100:#E4F6EF;
+--beige-200:#DAF1E8;
+--beige-300:#D2EDE2;
+--beige-400:#CBEADD;
+--beige-500:#6B7A74;
+--beige-600:#45524D;
+--beige-700:#22302B;
+--beige-800:#1B2723;
+--beige-900:#141E1B;
 
 /* ---- Accents ---- */
---plum-300:#F7D6D2;
---plum-400:#EDB3AF;
---plum-500:#DB8F8E;
---plum-600:#B66A6D;
---plum-700:#86474D;
+--plum-300:#CFF2E4;
+--plum-400:#7EDABB;
+--plum-500:#5CCFA8;
+--plum-600:#1A7A58;
+--plum-700:#04301F;
 
---coral-100:#FEEBDD;
---coral-300:#FCD5B7;
---coral-400:#F7AA77;
---coral-500:#F08A4B;
---coral-600:#D46B2E;
---coral-700:#A94F1C;
+--coral-100:#FFF6D6;
+--coral-300:#F9E287;
+--coral-400:#FDE68A;
+--coral-500:#FDE68A;
+--coral-600:#DCC66E;
+--coral-700:#6E5E0D;
 
---sage-300:#E6EDCB;
---sage-400:#C5D69A;
---sage-500:#8FAE5D;
---sage-600:#4A6A2A;
+--berry-300:#DCE3FB;
+--berry-400:#A9B8F5;
+--berry-500:#7C93F0;
+--berry-600:#3A50B8;
+--berry-700:#0E1A4A;
 
---citrus-300:#FDE8BC;
---citrus-400:#F9D291;
---citrus-500:#F2B865;
---citrus-600:#8F5316;
+--sage-300:#AAF6D3;
+--sage-400:#8BD6B4;
+--sage-500:#1B6B4F;
+--sage-600:#1B6B4F;
 
-/* ---- Hairline outline: a light warm neutral for borders ---- */
---outline:#E6D7C9;
+--citrus-300:#FDF0C2;
+--citrus-400:#F9E287;
+--citrus-500:#DCC66E;
+--citrus-600:#776617;
+
+/* ---- Hairline outline: a light seafoam neutral for borders ---- */
+--outline:#CBEADD;
 
 /* ---- Semantic ---- */
 --success:var(--sage-600);
 --success-bg:var(--sage-300);
 --warning:var(--citrus-600);
 --warning-bg:var(--citrus-300);
---danger:#A83A28;
---danger-bg:#F9D3C9;
+--danger:#BA1A1A;
+--danger-bg:#FFDAD6;
 --info:var(--plum-700);
 --info-bg:var(--plum-300);
 
 /* ---- Surfaces & text (semantic aliases) ---- */
 --surface-app:var(--beige-50);
---surface-canvas:var(--beige-0);
+--surface-canvas:var(--beige-100);
 --surface-card:#FFFFFF;
---surface-sunken:var(--beige-50);
---surface-inverse:var(--beige-900);
+--surface-sunken:var(--beige-100);
+--surface-inverse:var(--beige-700);
 --border-subtle:var(--outline);
---border-strong:#CDB8A6;
+--border-strong:#B9D3C8;
 
 --text-primary:var(--beige-900);
---text-secondary:var(--beige-700);
---text-muted:var(--beige-600);
---text-on-accent:var(--beige-900);
---text-inverse:var(--beige-50);
---text-link:var(--coral-700);
---text-link-hover:var(--beige-800);
+--text-secondary:var(--beige-600);
+--text-muted:var(--beige-500);
+--text-on-accent:#221B00;
+--text-inverse:#E4F6EF;
+--text-link:var(--plum-600);
+--text-link-hover:var(--plum-700);
 
 --accent-primary:var(--coral-500);
 --accent-primary-hover:var(--coral-600);
---accent-primary-press:var(--coral-700);
+--accent-primary-press:var(--citrus-500);
 --accent-pop:var(--plum-500);
---accent-pop-hover:var(--plum-600);
+--accent-pop-hover:var(--plum-400);
 --accent-calm:var(--sage-500);
 --accent-calm-hover:var(--sage-600);
 --accent-danger:var(--danger);
---focus-ring:var(--plum-500);
+--focus-ring:var(--plum-600);
+
+/* ---- Bloom gradients (banner / CTA band) ---- */
+--gradient-banner:linear-gradient(90deg,var(--beige-200),var(--beige-300),rgb(207 242 228 / 0.6));
+--gradient-soft:linear-gradient(135deg,rgb(253 230 138 / 0.6),var(--beige-100),var(--beige-200));
 }

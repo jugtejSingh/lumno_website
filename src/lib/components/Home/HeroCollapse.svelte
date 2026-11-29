@@ -4,7 +4,7 @@
 	// x/y are px offsets from the centre, scaled by --spread so phones get a tighter fan
 	const tiles = [
 		{ icon: '💬', label: 'WhatsApp', x: -150, y: -110, r: -14, tone: 'sage' },
-		{ icon: '📊', label: 'Sheets', x: 140, y: -120, r: 10, tone: 'citrus' },
+		{ icon: '📊', label: 'Sheets', x: 140, y: -120, r: 10, tone: 'berry' },
 		{ icon: '📅', label: 'Calendar', x: -170, y: 60, r: 8, tone: 'coral' },
 		{ icon: '📝', label: 'Docs', x: 160, y: 80, r: -9, tone: 'plum' },
 		{ icon: '💸', label: 'UPI', x: 0, y: 150, r: 4, tone: 'sage' }
@@ -74,6 +74,10 @@
 
 	.tile-coral {
 		background: var(--coral-300);
+	}
+
+	.tile-berry {
+		background: var(--berry-300);
 	}
 
 	.tile-plum {

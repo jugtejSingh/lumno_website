@@ -1,6 +1,6 @@
 :root{
---font-display:'Source Serif 4',Georgia,'Times New Roman',serif;
---font-body:'Inter',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;
+--font-display:'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;
+--font-body:'Karla',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;
 --font-serif:var(--font-display);
 --font-mono:'Space Mono',ui-monospace,'SFMono-Regular',monospace;
 

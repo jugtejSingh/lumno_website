@@ -1,4 +1,4 @@
-export type Accent = 'plum' | 'coral' | 'sage' | 'citrus';
+export type Accent = 'plum' | 'coral' | 'sage' | 'citrus' | 'berry';
 
 export type FeatureIconName =
 	'dashboard' | 'calendar' | 'payments' | 'notes' | 'clients' | 'reminders';

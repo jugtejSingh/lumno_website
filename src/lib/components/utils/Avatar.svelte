@@ -18,9 +18,9 @@
 	.avatar {
 		flex-shrink: 0;
 		border-radius: var(--radius-pill);
-		background: var(--plum-400);
+		background: var(--berry-300);
 		border: 1px solid var(--outline);
-		color: var(--text-on-accent);
+		color: var(--berry-700);
 		display: flex;
 		align-items: center;
 		justify-content: center;

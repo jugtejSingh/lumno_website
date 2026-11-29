@@ -87,11 +87,11 @@ function buildOgHtml() {
     justify-content: center;
     gap: 28px;
     font-family: 'Nunito', sans-serif;
-    color: #35190E;
+    color: #141E1B;
   }
   .brand { display: flex; align-items: center; gap: 16px; font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 56px; }
   .title { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 68px; line-height: 1.1; max-width: 900px; }
-  .tagline { font-weight: 600; font-size: 32px; color: #6E3821; }
+  .tagline { font-weight: 600; font-size: 32px; color: #45524D; }
 </style>
 </head>
 <body>

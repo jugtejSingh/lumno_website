@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	type Color = 'sage' | 'plum' | 'coral' | 'citrus' | 'beige';
+	type Color = 'sage' | 'plum' | 'coral' | 'citrus' | 'beige' | 'berry';
 
 	let {
 		color = 'sage',
@@ -47,6 +47,11 @@
 	.tag-citrus {
 		background: var(--citrus-300);
 		color: var(--citrus-600);
+	}
+
+	.tag-berry {
+		background: var(--berry-300);
+		color: var(--berry-600);
 	}
 
 	.tag-beige {

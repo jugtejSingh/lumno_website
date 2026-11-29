@@ -136,7 +136,7 @@ export const load: PageServerLoad = async (event) => {
 		{
 			label: 'Sessions this week',
 			value: String(sessionsThisWeek),
-			accent: 'plum',
+			accent: 'berry',
 			delta: sessionsDelta === 0 ? undefined : `${sessionsDelta > 0 ? '+' : ''}${sessionsDelta} vs last week`
 		},
 		{ label: 'Notes overdue', value: String(notesOverdueThisWeek.length), accent: 'citrus' },

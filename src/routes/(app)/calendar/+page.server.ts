@@ -89,7 +89,7 @@ const rescheduleErrorMessages = {
 
 const modalityColor: Record<string, string> = {
 	online: 'var(--citrus-400)',
-	in_person: 'var(--plum-400)'
+	in_person: 'var(--berry-400)'
 };
 
 // cancelled/rescheduled/completed override the modality colour so dead and done sessions

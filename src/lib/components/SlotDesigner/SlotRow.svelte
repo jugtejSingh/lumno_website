@@ -153,7 +153,7 @@
 	}
 
 	.type-chip[data-modality='in_person'] select {
-		background: var(--plum-300);
+		background: var(--berry-300);
 	}
 
 	.type-chip[data-modality='hybrid'] select {

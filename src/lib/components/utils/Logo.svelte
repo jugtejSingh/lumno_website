@@ -5,10 +5,12 @@
 </script>
 
 <a href="/" class="logo" class:inverse style="font-size: {size}px">
-	<svg class="mark" viewBox={STAR_VIEWBOX} aria-hidden="true">
-		<path class="star" d={STAR_PATH} />
-		<path class="sparkle" d={SPARKLE_PATH} />
-	</svg>
+	<span class="badge">
+		<svg class="mark" viewBox={STAR_VIEWBOX} aria-hidden="true">
+			<path class="star" d={STAR_PATH} />
+			<path class="sparkle" d={SPARKLE_PATH} />
+		</svg>
+	</span>
 	Lumno
 </a>
 
@@ -28,17 +30,26 @@
 		color: var(--text-inverse);
 	}
 
-	.mark {
-		width: 1em;
-		height: 1em;
+	.badge {
+		width: 1.5em;
+		height: 1.5em;
 		flex-shrink: 0;
+		border-radius: var(--radius-pill);
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.mark {
+		width: 1.3em;
+		height: 1.3em;
 	}
 
 	.star {
-		fill: var(--accent-primary);
+		fill: var(--plum-600);
 	}
 
 	.sparkle {
-		fill: var(--accent-pop);
+		fill: var(--plum-600);
 	}
 </style>

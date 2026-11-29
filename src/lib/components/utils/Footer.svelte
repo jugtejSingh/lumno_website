@@ -25,8 +25,9 @@
 
 <style>
 	.footer {
-		border-top: 1px solid var(--border-subtle);
-		background: var(--surface-canvas);
+		margin-top: 40px;
+		background: var(--beige-100);
+		box-shadow: 0 -4px 20px -2px rgb(54 40 40 / 0.03);
 		padding: 28px clamp(16px, 5vw, 48px);
 		/* equal side columns so the copyright sits on the page's centre line,
 		   not wherever the logo and link widths happen to leave it */

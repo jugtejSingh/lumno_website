@@ -48,9 +48,9 @@
 <style>
 	.faq {
 		padding: clamp(40px, 6vw, 64px) max(clamp(16px, 5vw, 48px), calc((100% - 760px) / 2));
+		margin: 16px clamp(8px, 2vw, 24px);
+		border-radius: var(--radius-2xl);
 		background: var(--surface-canvas);
-		border-top: 1px solid var(--outline);
-		border-bottom: 1px solid var(--outline);
 	}
 
 	.faq-heading {
@@ -83,8 +83,8 @@
 
 	.item {
 		background: var(--surface-card);
-		border: 1px solid var(--outline);
-		border-radius: var(--radius-md);
+		border: 1px solid transparent;
+		border-radius: var(--radius-xl);
 		box-shadow: var(--shadow-sm);
 	}
 

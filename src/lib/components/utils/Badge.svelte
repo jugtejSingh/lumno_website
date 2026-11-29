@@ -13,9 +13,9 @@
 		border-radius: var(--radius-pill);
 		padding: 3px 10px;
 		font-size: 12px;
-		font-weight: 800;
+		font-weight: 700;
+		letter-spacing: 0.03em;
 		display: inline-block;
-		border: 2px solid currentColor;
 		text-transform: capitalize;
 	}
 

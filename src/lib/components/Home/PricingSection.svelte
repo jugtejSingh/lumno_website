@@ -28,9 +28,11 @@
 <style>
 	.pricing {
 		padding: clamp(40px, 6vw, 64px) max(clamp(16px, 5vw, 48px), calc((100% - 1100px) / 2));
-		/* full-width band, like the week and testimonials sections */
-		background: var(--sage-300);
-		border-top: 1px solid var(--outline);
+		/* inset rounded band, like the week and testimonials sections */
+		margin: 16px clamp(8px, 2vw, 24px);
+		border-radius: var(--radius-2xl);
+		background: color-mix(in srgb, var(--sage-300) 45%, var(--surface-card));
+		box-shadow: var(--shadow-sm);
 	}
 
 	.panel {
@@ -75,7 +77,7 @@
 	}
 
 	.plans-link a:hover {
-		text-decoration: underline var(--plum-500);
+		text-decoration: underline var(--berry-500);
 		text-underline-offset: 5px;
 	}
 

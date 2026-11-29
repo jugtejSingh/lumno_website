@@ -261,7 +261,7 @@
 	}
 
 	.chip[data-modality='in_person'] {
-		background: var(--plum-400);
+		background: var(--berry-400);
 	}
 
 	.chip[data-modality='hybrid'] {

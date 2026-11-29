@@ -1,5 +1,5 @@
 <script lang="ts">
-	type Accent = 'plum' | 'coral' | 'citrus' | 'sage';
+	type Accent = 'plum' | 'coral' | 'citrus' | 'sage' | 'berry';
 
 	let {
 		label,
@@ -19,7 +19,10 @@
 	onclick={onclick}
 	onkeydown={onclick ? (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onclick()) : undefined}
 >
-	<div class="stat-label">{label}</div>
+	<div class="stat-head">
+		<div class="stat-label">{label}</div>
+		<span class="stat-dot" aria-hidden="true"></span>
+	</div>
 	<div class="stat-value">{value}</div>
 	{#if delta}
 		<div class="stat-delta">{delta}</div>
@@ -27,28 +30,75 @@
 </div>
 
 <style>
-	.stat-card {
-		flex: 1;
-		border-radius: var(--radius-md);
-		padding: 14px 16px;
-		background: var(--surface-card);
-		border: 1px solid var(--border-subtle);
-		box-shadow: var(--shadow-xs);
+	/* pastel squircle: the accent picks the label ink and the dot fill */
+	.stat-plum {
+		--stat-ink: var(--plum-600);
+		--stat-dot: var(--plum-300);
+		--stat-bg: var(--beige-100);
 	}
 
-	/* ponytail: accent prop is now unused (cards are neutral); drop it from callers if the look sticks */
+	.stat-coral,
+	.stat-citrus {
+		--stat-ink: var(--coral-700);
+		--stat-dot: var(--coral-400);
+		--stat-bg: var(--surface-card);
+	}
+
+	.stat-berry {
+		--stat-ink: var(--berry-600);
+		--stat-dot: var(--berry-300);
+		--stat-bg: var(--beige-100);
+	}
+
+	.stat-sage {
+		--stat-ink: var(--sage-600);
+		--stat-dot: var(--sage-300);
+		--stat-bg: var(--beige-100);
+	}
+
+	.stat-card {
+		flex: 1;
+		border-radius: var(--radius-xl);
+		padding: 16px 18px;
+		background: var(--stat-bg);
+		box-shadow: var(--shadow-sm);
+		transition: box-shadow var(--duration-base) ease-out;
+	}
+
+	.stat-card:hover {
+		box-shadow: var(--shadow-md);
+	}
+
+	.stat-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		padding-bottom: 8px;
+	}
+
 	.stat-label {
-		font-size: 12px;
-		font-weight: 600;
+		font-size: 11px;
+		font-weight: 700;
 		letter-spacing: 0.05em;
 		text-transform: uppercase;
-		color: var(--text-muted);
+		color: var(--stat-ink);
+	}
+
+	.stat-dot {
+		width: 32px;
+		height: 32px;
+		flex-shrink: 0;
+		border-radius: var(--radius-pill);
+		background: var(--stat-dot);
 	}
 
 	.stat-value {
 		font-family: var(--font-display);
-		font-size: 28px;
-		font-weight: 600;
+		font-size: 32px;
+		line-height: 40px;
+		font-weight: 700;
+		letter-spacing: -0.015em;
 		font-variant-numeric: tabular-nums;
 		color: var(--text-primary);
 	}

@@ -11,6 +11,7 @@
 	import { toast } from 'svelte-sonner';
 	import type { PageData } from './$types';
 	import { PLANS } from '$lib/data/plans';
+	import TrialBanner from '$lib/components/Pricing/TrialBanner.svelte';
 
 	let { data }: { data: PageData } = $props();
 
@@ -175,6 +176,11 @@
 			<div class="title">Pricing</div>
 			<div class="subtitle">Simple plans that grow with your practice.</div>
 		</div>
+
+		<!-- the trial only applies to a first subscription, so paid users never see it -->
+		{#if data.currentTier === null || data.currentTier === 0}
+			<TrialBanner />
+		{/if}
 
 		<div class="plans">
 			{#each PLANS as plan (plan.tier)}

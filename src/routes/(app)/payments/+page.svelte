@@ -74,7 +74,7 @@
 		<div class="stat-row">
 			<StatCard label="Unpaid" value={formatCurrency(data.summary.unpaid, data.currency)} accent="citrus" />
 			<StatCard label="Paid" value={formatCurrency(data.summary.paid, data.currency)} accent="sage" />
-			<StatCard label="Total" value={formatCurrency(data.summary.total, data.currency)} accent="plum" />
+			<StatCard label="Total" value={formatCurrency(data.summary.total, data.currency)} accent="berry" />
 		</div>
 
 		<div class="columns">
