@@ -4,7 +4,7 @@
 
 <section class="banner">
 	<div class="glow glow-yellow" aria-hidden="true"></div>
-	<div class="glow glow-pink" aria-hidden="true"></div>
+	<div class="glow glow-secondary" aria-hidden="true"></div>
 
 	<div class="banner-body">
 		<div class="banner-text">
@@ -23,7 +23,7 @@
 		<div class="banner-actions">
 			<a class="pill pill-yellow" href="/calendar">+ New session</a>
 			<a class="pill pill-berry" href="/notes">Notes</a>
-			<a class="pill pill-pink" href="/clients">Clients</a>
+			<a class="pill pill-secondary" href="/clients">Clients</a>
 		</div>
 	</div>
 </section>
@@ -53,12 +53,12 @@
 		filter: blur(40px);
 	}
 
-	.glow-pink {
+	.glow-secondary {
 		right: 33%;
 		bottom: -40px;
 		width: 144px;
 		height: 144px;
-		background: rgb(224 150 142 / 0.35);
+		background: rgb(255 212 59 / 0.35);
 		filter: blur(24px);
 	}
 
@@ -146,12 +146,12 @@
 		color: var(--berry-700);
 	}
 
-	.pill-pink {
+	.pill-secondary {
 		background: var(--plum-300);
 		color: var(--plum-700);
 	}
 
-	.pill-pink:hover {
+	.pill-secondary:hover {
 		background: var(--plum-400);
 		color: var(--plum-700);
 	}
