@@ -1,19 +1,19 @@
 :root{
-/* Ivory skin — warm ivory surfaces, muted olive primary, dusty rose secondary,
-   muted slate blue accent, deep charcoal-brown text.
+/* Bright skin — bright ivory surfaces, leaf green primary, vivid rose secondary,
+   bright blue accent, deep charcoal-brown text.
    Scale names are kept from earlier skins so components need no rewiring:
-   beige = ivory→charcoal-brown neutrals, coral = muted olive (primary),
-   plum = dusty rose (secondary), berry = muted slate blue (tertiary accent),
-   sage = soft green, kept for success (done / paid / online),
-   citrus = muted honey (warnings/highlights). */
+   beige = ivory→charcoal-brown neutrals, coral = leaf green (primary),
+   plum = vivid rose (secondary), berry = bright blue (tertiary accent),
+   sage = green, kept for success (done / paid / online),
+   citrus = amber (warnings/highlights). */
 
 /* ---- Beige / neutral scale (warm ivory → charcoal brown) ---- */
 --beige-0:#FFFFFF;
---beige-50:#F7F3ED;
---beige-100:#F0EBE3;
---beige-200:#E9E3D9;
---beige-300:#E1D9CD;
---beige-400:#D6CCBE;
+--beige-50:#FFFCF7;
+--beige-100:#FBF6EE;
+--beige-200:#F6EFE3;
+--beige-300:#F0E7D8;
+--beige-400:#E7DCC9;
 --beige-500:#736D65;
 --beige-600:#57524B;
 --beige-700:#4A4640;
@@ -21,37 +21,37 @@
 --beige-900:#393632;
 
 /* ---- Accents ---- */
---plum-300:#F1E6E3;
---plum-400:#DFC8C2;
---plum-500:#C6A49C;
---plum-600:#8E5F55;
---plum-700:#5A3A33;
+--plum-300:#FFDDE3;
+--plum-400:#FFADBD;
+--plum-500:#FF7A93;
+--plum-600:#C2264A;
+--plum-700:#6E0F25;
 
---coral-100:#EEEFE8;
---coral-300:#D3D6C8;
---coral-400:#A9AE99;
---coral-500:#858B73;
---coral-600:#737961;
---coral-700:#4A4F3E;
+--coral-100:#EEF7E0;
+--coral-300:#CFE8A8;
+--coral-400:#A6D161;
+--coral-500:#86BE34;
+--coral-600:#6FA322;
+--coral-700:#3E5E10;
 
---berry-300:#E3E8EC;
---berry-400:#BCC7CF;
---berry-500:#8999A5;
---berry-600:#4F6170;
---berry-700:#2C3943;
+--berry-300:#D6E6FF;
+--berry-400:#8FB8FF;
+--berry-500:#4D8DFF;
+--berry-600:#1F5FD1;
+--berry-700:#0B2C6B;
 
---sage-300:#DDE3D3;
---sage-400:#B3BFA2;
---sage-500:#56653F;
---sage-600:#56653F;
+--sage-300:#D7F2D0;
+--sage-400:#9EDB8E;
+--sage-500:#2E8A3A;
+--sage-600:#2E8A3A;
 
---citrus-300:#F3E6C8;
---citrus-400:#E6CC90;
---citrus-500:#D1AE5E;
---citrus-600:#7D5F1C;
+--citrus-300:#FFEBB8;
+--citrus-400:#FFD166;
+--citrus-500:#FFB800;
+--citrus-600:#8A5A00;
 
 /* ---- Hairline outline: a light warm neutral for borders ---- */
---outline:#E3DCD0;
+--outline:#EEE5D6;
 
 /* ---- Semantic ---- */
 --success:var(--sage-600);
@@ -70,13 +70,13 @@
 --surface-sunken:var(--beige-100);
 --surface-inverse:var(--beige-700);
 --border-subtle:var(--outline);
---border-strong:#CFC5B5;
+--border-strong:#DCCFBA;
 
 --text-primary:var(--beige-900);
 --text-secondary:var(--beige-600);
 --text-muted:var(--beige-500);
 --text-on-accent:#393632;
---text-inverse:#F7F3ED;
+--text-inverse:#FBF6EE;
 --text-link:var(--plum-600);
 --text-link-hover:var(--plum-700);
 
@@ -91,6 +91,6 @@
 --focus-ring:var(--plum-600);
 
 /* ---- Bloom gradients (banner / CTA band) ---- */
---gradient-banner:linear-gradient(90deg,var(--beige-200),var(--beige-300),rgb(241 230 227 / 0.6));
---gradient-soft:linear-gradient(135deg,rgb(211 214 200 / 0.6),var(--beige-100),var(--beige-200));
+--gradient-banner:linear-gradient(90deg,var(--beige-200),var(--beige-300),rgb(255 221 227 / 0.6));
+--gradient-soft:linear-gradient(135deg,rgb(207 232 168 / 0.6),var(--beige-100),var(--beige-200));
 }
