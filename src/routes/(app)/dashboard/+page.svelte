@@ -7,7 +7,7 @@
 	import Dialog from '$lib/components/utils/Dialog.svelte';
 	import WelcomeBanner from '$lib/components/Dashboard/WelcomeBanner.svelte';
 
-	// left-edge strip colours cycle seafoam → blueberry → yellow down the list
+	// left-edge strip colours cycle pink → golden yellow → buttercup yellow down the list
 	const stripColours = ['var(--plum-500)', 'var(--berry-500)', 'var(--coral-400)'];
 	import type { PageData } from './$types';
 

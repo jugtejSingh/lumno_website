@@ -1,18 +1,19 @@
 :root{
-/* Bloom skin — seafoam-white surfaces, buttercup yellow primary, seafoam green, mint green.
+/* Bloom skin — seafoam-white surfaces, buttercup yellow primary, rose pink secondary,
+   golden yellow tertiary, mint green.
    Scale names are kept from the previous skin so components need no rewiring:
    beige = seafoam-white→green charcoal neutrals, coral = buttercup yellow (primary),
-   plum = seafoam, berry = blueberry (occasional third pop: logo, avatars),
+   plum = rose pink (secondary), berry = golden yellow (tertiary: logo accents, avatars),
    sage = mint green (done / paid / online),
    citrus = honey (warnings/highlights). */
 
 /* ---- Beige / neutral scale (seafoam white → green charcoal) ---- */
 --beige-0:#FFFFFF;
---beige-50:#F4FCF9;
---beige-100:#E4F6EF;
---beige-200:#DAF1E8;
---beige-300:#D2EDE2;
---beige-400:#CBEADD;
+--beige-50:#EFF9F5;
+--beige-100:#DDF1E9;
+--beige-200:#D2EBE1;
+--beige-300:#C9E6DA;
+--beige-400:#C1E3D5;
 --beige-500:#6B7A74;
 --beige-600:#45524D;
 --beige-700:#22302B;
@@ -20,11 +21,11 @@
 --beige-900:#141E1B;
 
 /* ---- Accents ---- */
---plum-300:#CFF2E4;
---plum-400:#7EDABB;
---plum-500:#5CCFA8;
---plum-600:#1A7A58;
---plum-700:#04301F;
+--plum-300:#FFD9E3;
+--plum-400:#FFB0CA;
+--plum-500:#F48FB1;
+--plum-600:#8B4A62;
+--plum-700:#5C2238;
 
 --coral-100:#FFF6D6;
 --coral-300:#F9E287;
@@ -33,16 +34,16 @@
 --coral-600:#DCC66E;
 --coral-700:#6E5E0D;
 
---berry-300:#DCE3FB;
---berry-400:#A9B8F5;
---berry-500:#7C93F0;
---berry-600:#3A50B8;
---berry-700:#0E1A4A;
+--berry-300:#FFE3A3;
+--berry-400:#FFCB57;
+--berry-500:#F5B400;
+--berry-600:#7A5600;
+--berry-700:#3B2900;
 
---sage-300:#AAF6D3;
---sage-400:#8BD6B4;
---sage-500:#1B6B4F;
---sage-600:#1B6B4F;
+--sage-300:#9EEDC8;
+--sage-400:#7FCBA8;
+--sage-500:#17604A;
+--sage-600:#17604A;
 
 --citrus-300:#FDF0C2;
 --citrus-400:#F9E287;
@@ -50,7 +51,7 @@
 --citrus-600:#776617;
 
 /* ---- Hairline outline: a light seafoam neutral for borders ---- */
---outline:#CBEADD;
+--outline:#C1E3D5;
 
 /* ---- Semantic ---- */
 --success:var(--sage-600);
@@ -69,13 +70,13 @@
 --surface-sunken:var(--beige-100);
 --surface-inverse:var(--beige-700);
 --border-subtle:var(--outline);
---border-strong:#B9D3C8;
+--border-strong:#AFCABE;
 
 --text-primary:var(--beige-900);
 --text-secondary:var(--beige-600);
 --text-muted:var(--beige-500);
 --text-on-accent:#221B00;
---text-inverse:#E4F6EF;
+--text-inverse:#DDF1E9;
 --text-link:var(--plum-600);
 --text-link-hover:var(--plum-700);
 
@@ -90,6 +91,6 @@
 --focus-ring:var(--plum-600);
 
 /* ---- Bloom gradients (banner / CTA band) ---- */
---gradient-banner:linear-gradient(90deg,var(--beige-200),var(--beige-300),rgb(207 242 228 / 0.6));
+--gradient-banner:linear-gradient(90deg,var(--beige-200),var(--beige-300),rgb(255 217 227 / 0.6));
 --gradient-soft:linear-gradient(135deg,rgb(253 230 138 / 0.6),var(--beige-100),var(--beige-200));
 }
