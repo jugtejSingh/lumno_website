@@ -31,10 +31,11 @@
 
 <style>
 	.page {
-		/* homepage only: accent text (hero line, links) in maroon instead of the app's pink */
-		--text-accent: #7d1f3a;
-		--text-link: #7d1f3a;
-		--text-link-hover: #5e142b;
+		/* homepage only: hero line and links in the body text colour; "Lumno" in the hero in pastel yellow */
+		--text-accent: var(--text-primary);
+		--text-link: var(--text-primary);
+		--text-link-hover: var(--text-primary);
+		--brand-word: #ffe070;
 		min-height: 100vh;
 		background: var(--surface-app);
 		color: var(--text-primary);

@@ -14,7 +14,7 @@
 		<div class="eyebrow">For solo practitioners</div>
 		<h1 class="display">
 			Why use five apps<br />
-			<span class="italic-accent">when you can use Lumno?</span>
+			<span class="italic-accent">when you can use <span class="brand-word">Lumno</span>?</span>
 		</h1>
 		<p class="lede">
 			Lumno handles the reminders, payments and notes, so the day ends when your last client leaves.
@@ -147,6 +147,10 @@
 	.italic-accent {
 		font-weight: 700;
 		color: var(--text-accent, var(--plum-600));
+	}
+
+	.brand-word {
+		color: var(--brand-word, inherit);
 	}
 
 	.lede {
