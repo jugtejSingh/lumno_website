@@ -16,7 +16,11 @@
 		font-weight: 700;
 		letter-spacing: 0.03em;
 		display: inline-block;
-		text-transform: capitalize;
+	}
+
+	/* sentence case: "Refund pending", not "Refund Pending" */
+	.badge::first-letter {
+		text-transform: uppercase;
 	}
 
 	.badge-success {

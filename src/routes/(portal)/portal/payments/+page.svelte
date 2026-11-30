@@ -58,11 +58,11 @@
 					</div>
 					<div class="amount">{inv.amount}</div>
 					{#if inv.refund === null}
-						<Badge tone="citrus">unpaid</Badge>
+						<Badge tone="citrus">Unpaid</Badge>
 					{:else if inv.refund.done}
-						<Badge tone="success">refunded {inv.refund.amount}</Badge>
+						<Badge tone="success">Refunded {inv.refund.amount}</Badge>
 					{:else}
-						<Badge tone="warning">refund {inv.refund.amount} pending</Badge>
+						<Badge tone="warning">Refund {inv.refund.amount} pending</Badge>
 					{/if}
 					{#if inv.payable}
 						<form

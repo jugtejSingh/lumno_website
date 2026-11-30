@@ -131,7 +131,7 @@
 				<span class="legend-title">Sessions</span>
 				<span class="legend-chip" style="background: var(--berry-400)">In person</span>
 				<span class="legend-chip" style="background: var(--citrus-400)">Online</span>
-				<span class="legend-chip legend-done" style="background: var(--beige-600)">Done</span>
+				<span class="legend-chip" style="background: var(--sage-300)">Done</span>
 				<span class="legend-chip legend-cancelled" style="background: var(--beige-300)">Cancelled</span>
 			</span>
 		</div>
@@ -268,10 +268,6 @@
 		padding: 1px 7px;
 		color: var(--text-primary);
 		font-weight: 700;
-	}
-
-	.legend-done {
-		color: var(--beige-0);
 	}
 
 	.legend-cancelled {

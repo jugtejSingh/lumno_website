@@ -64,7 +64,6 @@
 						class="session-chip"
 						class:dim={s.status === 'cancelled' || s.status === 'rescheduled'}
 						class:struck={s.status === 'cancelled'}
-						class:done={s.status === 'completed'}
 						style="background: {s.color}"
 					>
 						<span class="session-time">{s.time}</span>
@@ -108,11 +107,6 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-	}
-
-	/* completed sessions are filled solid brown so done vs upcoming reads at a glance */
-	.session-chip.done {
-		color: var(--beige-0);
 	}
 
 	.session-chip.dim {
