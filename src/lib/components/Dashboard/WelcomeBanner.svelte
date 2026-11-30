@@ -58,7 +58,7 @@
 		bottom: -40px;
 		width: 144px;
 		height: 144px;
-		background: rgb(244 143 177 / 0.35);
+		background: rgb(224 150 142 / 0.35);
 		filter: blur(24px);
 	}
 

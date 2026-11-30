@@ -3,11 +3,11 @@ import { Resend } from 'resend';
 
 const resend = new Resend(env.RESEND_API);
 
-const BRAND = '#8B4A62';
-const BG = '#EFF9F5';
-const TEXT = '#141E1B';
-const MUTED = '#45524D';
-const BORDER = '#C1E3D5';
+const BRAND = '#9C4A55';
+const BG = '#F3F6F0';
+const TEXT = '#191E17';
+const MUTED = '#495445';
+const BORDER = '#C6D5BC';
 
 // Anything user-typed (names, links) goes through this before landing in email HTML.
 export function escapeHtml(value: string): string {
