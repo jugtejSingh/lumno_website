@@ -49,7 +49,7 @@
 		top: -32px;
 		width: 176px;
 		height: 176px;
-		background: rgb(255 173 194 / 0.3);
+		background: rgb(255 220 92 / 0.3);
 		filter: blur(40px);
 	}
 
@@ -58,7 +58,7 @@
 		bottom: -40px;
 		width: 144px;
 		height: 144px;
-		background: rgb(255 224 112 / 0.4);
+		background: rgb(255 184 203 / 0.3);
 		filter: blur(24px);
 	}
 

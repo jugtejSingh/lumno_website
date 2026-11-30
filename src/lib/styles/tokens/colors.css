@@ -1,20 +1,19 @@
 :root{
-/* Pastel skin — warm white surfaces, blush-white pink primary, soft yellow secondary,
-   pink text accents (headline, links, logo),
-   peach accent, deep charcoal-brown text.
+/* Sunny skin — light yellow surfaces, yellow primary, light pink accents
+   (headline, links, logo, small fills), peach tertiary, deep charcoal-brown text.
    Scale names are kept from earlier skins so components need no rewiring:
-   beige = warm white→charcoal-brown neutrals, coral = soft pink (primary),
-   plum = soft yellow (secondary), berry = peach (tertiary accent),
+   beige = light yellow→charcoal-brown neutrals, coral = yellow (primary),
+   plum = light pink (secondary accent), berry = peach (tertiary accent),
    sage = soft green, kept for success (done / paid / online),
    citrus = honey (warnings/highlights). */
 
-/* ---- Beige / neutral scale (warm white → charcoal brown) ---- */
+/* ---- Beige / neutral scale (light yellow → charcoal brown) ---- */
 --beige-0:#FFFFFF;
---beige-50:#FFFDF9;
---beige-100:#FFF8F2;
---beige-200:#FDF1EA;
---beige-300:#F9E9E1;
---beige-400:#F2DFD6;
+--beige-50:#FFFDF0;
+--beige-100:#FFF9E0;
+--beige-200:#FFF4CF;
+--beige-300:#FDEDBD;
+--beige-400:#F7E3A8;
 --beige-500:#736D65;
 --beige-600:#57524B;
 --beige-700:#4A4640;
@@ -22,18 +21,18 @@
 --beige-900:#393632;
 
 /* ---- Accents ---- */
---plum-300:#FFF1B8;
---plum-400:#FFE680;
---plum-500:#FFE070;
---plum-600:#D94F74;
---plum-700:#5C3F00;
+--plum-300:#FFEDF2;
+--plum-400:#FFD6E1;
+--plum-500:#FFB8CB;
+--plum-600:#E36B8F;
+--plum-700:#8A2A4A;
 
---coral-100:#FFF8FA;
---coral-300:#FFEFF4;
---coral-400:#FFE3EB;
---coral-500:#FFDCE6;
---coral-600:#FFCADA;
---coral-700:#6E1A35;
+--coral-100:#FFF8D9;
+--coral-300:#FFEFA8;
+--coral-400:#FFE680;
+--coral-500:#FFDC5C;
+--coral-600:#F5CC3D;
+--coral-700:#7A6100;
 
 --berry-300:#FFE6D9;
 --berry-400:#FFCBB0;
@@ -52,7 +51,7 @@
 --citrus-600:#8A6100;
 
 /* ---- Hairline outline: a light warm neutral for borders ---- */
---outline:#F4E4DC;
+--outline:#F5E6B8;
 
 /* ---- Semantic ---- */
 --success:var(--sage-600);
@@ -71,13 +70,13 @@
 --surface-sunken:var(--beige-100);
 --surface-inverse:var(--beige-700);
 --border-subtle:var(--outline);
---border-strong:#E6CFC4;
+--border-strong:#E8D394;
 
 --text-primary:var(--beige-900);
 --text-secondary:var(--beige-600);
 --text-muted:var(--beige-500);
 --text-on-accent:#393632;
---text-inverse:#FFF8F2;
+--text-inverse:#FFF9E0;
 --text-link:var(--plum-600);
 --text-link-hover:var(--plum-700);
 
@@ -92,6 +91,6 @@
 --focus-ring:var(--plum-600);
 
 /* ---- Bloom gradients (banner / CTA band) ---- */
---gradient-banner:linear-gradient(90deg,var(--beige-200),var(--beige-300),rgb(255 239 168 / 0.6));
---gradient-soft:linear-gradient(135deg,rgb(255 227 234 / 0.6),var(--beige-100),var(--beige-200));
+--gradient-banner:linear-gradient(90deg,var(--beige-200),var(--beige-300),rgb(255 230 128 / 0.35));
+--gradient-soft:linear-gradient(135deg,rgb(255 230 128 / 0.5),var(--beige-100),var(--beige-200));
 }
