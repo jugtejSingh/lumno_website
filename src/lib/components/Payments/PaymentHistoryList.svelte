@@ -98,19 +98,19 @@
 	<span class="row-amount">{formatCurrency(p.amount, currency)}</span>
 	<span class="row-status">
 		{#if p.status === 'unpaid'}
-			<Badge tone="warning">unpaid</Badge>
+			<Badge tone="warning">Unpaid</Badge>
 		{:else}
 			<Badge tone="success">✓ Paid</Badge>
 		{/if}
 		{#if p.refund && p.refund.status === 'processed'}
-			<Badge tone="success">refunded {formatCurrency(p.refund.amount, currency)}</Badge>
+			<Badge tone="success">Refunded {formatCurrency(p.refund.amount, currency)}</Badge>
 		{:else if p.refund && p.refund.status === 'pending'}
-			<Badge tone="warning">refund {formatCurrency(p.refund.amount, currency)} pending</Badge>
+			<Badge tone="warning">Refund {formatCurrency(p.refund.amount, currency)} pending</Badge>
 		{:else if p.refund && p.refund.status === 'failed'}
-			<Badge tone="danger">refund failed</Badge>
+			<Badge tone="danger">Refund failed</Badge>
 		{/if}
 		{#if p.refundDue}
-			<Badge tone="warning">refund {formatCurrency(p.refundDue, currency)}</Badge>
+			<Badge tone="warning">Refund {formatCurrency(p.refundDue, currency)}</Badge>
 		{/if}
 	</span>
 {/snippet}

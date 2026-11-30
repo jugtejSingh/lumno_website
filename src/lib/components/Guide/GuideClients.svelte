@@ -67,9 +67,9 @@
 		<li><strong>Tags</strong> to group clients however suits you (for example "couples" or "sliding scale").</li>
 		<li>
 			<strong>Status</strong>:
-			<Badge tone="success">active</Badge> for current clients,
-			<Badge tone="warning">paused</Badge> for someone taking a break, and
-			<Badge tone="danger">left</Badge> for someone who has finished. A client marked
+			<Badge tone="success">Active</Badge> for current clients,
+			<Badge tone="warning">Paused</Badge> for someone taking a break, and
+			<Badge tone="danger">Left</Badge> for someone who has finished. A client marked
 			<strong>left</strong> can no longer book and stops counting towards your plan's client limit.
 		</li>
 	</ul>

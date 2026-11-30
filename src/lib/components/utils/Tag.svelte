@@ -29,6 +29,10 @@
 		gap: 4px;
 	}
 
+	.tag::first-letter {
+		text-transform: uppercase;
+	}
+
 	.tag-sage {
 		background: var(--sage-300);
 		color: var(--sage-600);

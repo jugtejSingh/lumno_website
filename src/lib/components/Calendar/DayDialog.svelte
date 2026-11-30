@@ -115,14 +115,14 @@
 									</form>
 								</div>
 							{:else if s.status === 'completed'}
-								<Tag color="sage">completed</Tag>
+								<Tag color="sage">Completed</Tag>
 								{#if feePickerId !== s.id}
 									<Button variant="secondary" size="sm" onclick={() => (feePickerId = s.id)}>Cancel</Button>
 								{/if}
 							{:else if s.status === 'cancelled'}
-								<Tag color="beige">cancelled</Tag>
+								<Tag color="beige">Cancelled</Tag>
 							{:else}
-								<Tag color="beige">moved</Tag>
+								<Tag color="beige">Moved</Tag>
 							{/if}
 						</div>
 						{#if s.notes}

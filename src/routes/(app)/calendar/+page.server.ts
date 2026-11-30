@@ -95,7 +95,7 @@ const modalityColor: Record<string, string> = {
 // cancelled/rescheduled/completed override the modality colour so dead and done sessions
 // read differently at a glance; a live confirmed session keeps its modality colour.
 const statusColor: Record<string, string> = {
-	completed: 'var(--beige-600)',
+	completed: 'var(--sage-300)',
 	cancelled: 'var(--beige-300)',
 	rescheduled: 'var(--beige-300)'
 };
