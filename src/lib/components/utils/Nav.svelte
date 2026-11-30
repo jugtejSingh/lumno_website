@@ -36,7 +36,7 @@
 		position: sticky;
 		top: 0;
 		z-index: 50;
-		background: rgb(255 248 247 / 0.9);
+		background: rgb(255 253 240 / 0.9);
 		backdrop-filter: blur(24px);
 		box-shadow: 0 4px 20px -2px rgb(54 40 40 / 0.05);
 	}

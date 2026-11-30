@@ -14,7 +14,7 @@
 		<div class="eyebrow">For solo practitioners</div>
 		<h1 class="display">
 			Why use five apps<br />
-			<span class="italic-accent">when you can use Lumno?</span>
+			<span class="italic-accent">when you can use <span class="brand-word">Lumno</span>?</span>
 		</h1>
 		<p class="lede">
 			Lumno handles the reminders, payments and notes, so the day ends when your last client leaves.
@@ -65,7 +65,7 @@
 		top: -48px;
 		width: 280px;
 		height: 280px;
-		background: rgb(253 230 138 / 0.35);
+		background: rgb(255 220 92 / 0.35);
 		filter: blur(48px);
 	}
 
@@ -74,7 +74,7 @@
 		bottom: -64px;
 		width: 220px;
 		height: 220px;
-		background: rgb(92 207 168 / 0.35);
+		background: rgb(255 184 203 / 0.3);
 		filter: blur(36px);
 	}
 
@@ -146,7 +146,11 @@
 	/* Bricolage has no true italic, so the accent line is carried by colour alone */
 	.italic-accent {
 		font-weight: 700;
-		color: var(--plum-600);
+		color: var(--text-accent, var(--plum-600));
+	}
+
+	.brand-word {
+		color: var(--brand-word, inherit);
 	}
 
 	.lede {

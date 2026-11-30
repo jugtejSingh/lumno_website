@@ -10,7 +10,7 @@ import {
 	user
 } from '$lib/server/db/schema';
 import { payment } from '$lib/server/db/payments.schema';
-import { escapeHtml, sendEmail, wrapEmail } from '$lib/server/email';
+import { EMAIL_LINK_STYLE, escapeHtml, sendEmail, wrapEmail } from '$lib/server/email';
 import { logError } from '$lib/server/log';
 import { isWhatsAppConfigured, sendWhatsAppTemplate } from '$lib/server/whatsapp';
 import { formatCurrency, formatTime, formatWhenWithZone, ordinal, timeZoneName } from '$lib/format';
@@ -108,7 +108,7 @@ async function sendSessionReminderEmail(email: string, row: SessionReminderRow):
 	let portalLine = '';
 	if (row.modality === 'online' && row.meetLink) {
 		cta = { text: 'Join session', url: row.meetLink };
-		portalLine = `<p><a href="${portalUrl}">Open your Lumno portal</a></p>`;
+		portalLine = `<p><a href="${portalUrl}" style="${EMAIL_LINK_STYLE}">Open your Lumno portal</a></p>`;
 	}
 	const html = wrapEmail({
 		heading: 'Upcoming session reminder',

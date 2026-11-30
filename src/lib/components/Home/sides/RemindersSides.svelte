@@ -54,7 +54,7 @@
 
 	.chat-head {
 		font-weight: 700;
-		background: var(--sage-300);
+		background: var(--plum-300);
 		border-bottom: 1px solid var(--outline);
 		padding: 10px 16px;
 	}

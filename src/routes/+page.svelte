@@ -31,6 +31,11 @@
 
 <style>
 	.page {
+		/* homepage only: hero line and links in the body text colour; "Lumno" in the hero in pastel yellow */
+		--text-accent: var(--text-primary);
+		--text-link: var(--text-primary);
+		--text-link-hover: var(--text-primary);
+		--brand-word: var(--brand-amber);
 		min-height: 100vh;
 		background: var(--surface-app);
 		color: var(--text-primary);

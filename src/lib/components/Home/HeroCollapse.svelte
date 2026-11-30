@@ -65,7 +65,7 @@
 	}
 
 	.tile-sage {
-		background: var(--sage-300);
+		background: var(--plum-300);
 	}
 
 	.tile-citrus {

@@ -40,7 +40,7 @@
 		width: 30px;
 		height: 30px;
 		border-radius: 50%;
-		background: var(--sage-300);
+		background: var(--plum-300);
 		border: 1px solid var(--outline);
 		color: var(--text-primary);
 	}

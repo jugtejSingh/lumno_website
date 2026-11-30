@@ -31,7 +31,7 @@
 		/* inset rounded band, like the week and testimonials sections */
 		margin: 16px clamp(8px, 2vw, 24px);
 		border-radius: var(--radius-2xl);
-		background: color-mix(in srgb, var(--sage-300) 45%, var(--surface-card));
+		background: color-mix(in srgb, var(--plum-300) 45%, var(--surface-card));
 		box-shadow: var(--shadow-sm);
 	}
 
