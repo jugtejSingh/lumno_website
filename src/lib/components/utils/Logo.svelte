@@ -46,10 +46,10 @@
 	}
 
 	.star {
-		fill: var(--plum-600);
+		fill: var(--brand-gold);
 	}
 
 	.sparkle {
-		fill: var(--plum-600);
+		fill: var(--brand-gold);
 	}
 </style>
