@@ -31,6 +31,10 @@
 
 <style>
 	.page {
+		/* homepage only: accent text (hero line, links) in maroon instead of the app's pink */
+		--text-accent: #7d1f3a;
+		--text-link: #7d1f3a;
+		--text-link-hover: #5e142b;
 		min-height: 100vh;
 		background: var(--surface-app);
 		color: var(--text-primary);

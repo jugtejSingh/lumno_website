@@ -146,7 +146,7 @@
 	/* Bricolage has no true italic, so the accent line is carried by colour alone */
 	.italic-accent {
 		font-weight: 700;
-		color: var(--plum-600);
+		color: var(--text-accent, var(--plum-600));
 	}
 
 	.lede {
