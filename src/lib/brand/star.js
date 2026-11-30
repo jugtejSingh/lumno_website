@@ -10,6 +10,6 @@ export const SPARKLE_PATH =
 	'M26 2.5 C26.4 5.2 27.3 6.1 30 6.5 C27.3 6.9 26.4 7.8 26 10.5 C25.6 7.8 24.7 6.9 22 6.5 C24.7 6.1 25.6 5.2 26 2.5 Z';
 
 // Hex copies of --plum-600 / --plum-600 / --surface-app for static files that can't read CSS vars.
-export const STAR_COLOR = '#C23D66';
-export const SPARKLE_COLOR = '#C23D66';
+export const STAR_COLOR = '#9A6A00';
+export const SPARKLE_COLOR = '#9A6A00';
 export const ICON_BACKGROUND = '#FFFDF9';

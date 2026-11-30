@@ -1,9 +1,9 @@
 :root{
-/* Pastel skin — warm white surfaces, soft yellow primary, soft pink secondary,
+/* Pastel skin — warm white surfaces, soft pink primary, soft yellow secondary,
    peach accent, deep charcoal-brown text.
    Scale names are kept from earlier skins so components need no rewiring:
-   beige = warm white→charcoal-brown neutrals, coral = soft yellow (primary),
-   plum = soft pink (secondary), berry = peach (tertiary accent),
+   beige = warm white→charcoal-brown neutrals, coral = soft pink (primary),
+   plum = soft yellow (secondary), berry = peach (tertiary accent),
    sage = soft green, kept for success (done / paid / online),
    citrus = honey (warnings/highlights). */
 
@@ -21,18 +21,18 @@
 --beige-900:#393632;
 
 /* ---- Accents ---- */
---plum-300:#FFE3EA;
---plum-400:#FFC7D5;
---plum-500:#FFADC2;
---plum-600:#C23D66;
---plum-700:#6E1A35;
+--plum-300:#FFF1B8;
+--plum-400:#FFE680;
+--plum-500:#FFE070;
+--plum-600:#9A6A00;
+--plum-700:#5C3F00;
 
---coral-100:#FFF8D9;
---coral-300:#FFEFA8;
---coral-400:#FFE680;
---coral-500:#FFE070;
---coral-600:#F5CF45;
---coral-700:#7A6100;
+--coral-100:#FFF0F4;
+--coral-300:#FFD6E0;
+--coral-400:#FFC7D5;
+--coral-500:#FFADC2;
+--coral-600:#F790AA;
+--coral-700:#6E1A35;
 
 --berry-300:#FFE6D9;
 --berry-400:#FFCBB0;
@@ -91,6 +91,6 @@
 --focus-ring:var(--plum-600);
 
 /* ---- Bloom gradients (banner / CTA band) ---- */
---gradient-banner:linear-gradient(90deg,var(--beige-200),var(--beige-300),rgb(255 227 234 / 0.6));
---gradient-soft:linear-gradient(135deg,rgb(255 239 168 / 0.6),var(--beige-100),var(--beige-200));
+--gradient-banner:linear-gradient(90deg,var(--beige-200),var(--beige-300),rgb(255 239 168 / 0.6));
+--gradient-soft:linear-gradient(135deg,rgb(255 227 234 / 0.6),var(--beige-100),var(--beige-200));
 }

@@ -3,7 +3,7 @@ import { Resend } from 'resend';
 
 const resend = new Resend(env.RESEND_API);
 
-const BRAND = '#C23D66';
+const BRAND = '#9A6A00';
 const BG = '#FFFDF9';
 const TEXT = '#393632';
 const MUTED = '#57524B';
