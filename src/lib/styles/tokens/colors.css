@@ -1,5 +1,6 @@
 :root{
-/* Pastel skin — warm white surfaces, soft pink primary, soft yellow secondary,
+/* Pastel skin — warm white surfaces, blush-white pink primary, soft yellow secondary,
+   pink text accents (headline, links, logo),
    peach accent, deep charcoal-brown text.
    Scale names are kept from earlier skins so components need no rewiring:
    beige = warm white→charcoal-brown neutrals, coral = soft pink (primary),
@@ -24,14 +25,14 @@
 --plum-300:#FFF1B8;
 --plum-400:#FFE680;
 --plum-500:#FFE070;
---plum-600:#9A6A00;
+--plum-600:#D94F74;
 --plum-700:#5C3F00;
 
---coral-100:#FFF0F4;
---coral-300:#FFD6E0;
---coral-400:#FFC7D5;
---coral-500:#FFADC2;
---coral-600:#F790AA;
+--coral-100:#FFF8FA;
+--coral-300:#FFEFF4;
+--coral-400:#FFE3EB;
+--coral-500:#FFDCE6;
+--coral-600:#FFCADA;
 --coral-700:#6E1A35;
 
 --berry-300:#FFE6D9;
