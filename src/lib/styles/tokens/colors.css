@@ -1,6 +1,7 @@
 :root{
 /* Sunny skin — light yellow surfaces, yellow primary, light pink accents
-   (headline, links, logo, small fills), peach tertiary, deep charcoal-brown text.
+   (small fills, glows), peach tertiary, burnt amber brand (logo, links, focus),
+   deep charcoal-brown text.
    Scale names are kept from earlier skins so components need no rewiring:
    beige = light yellow→charcoal-brown neutrals, coral = yellow (primary),
    plum = light pink (secondary accent), berry = peach (tertiary accent),
@@ -50,8 +51,9 @@
 --citrus-500:#F5C23D;
 --citrus-600:#8A6100;
 
-/* ---- Brand gold: logo star and brand wordmark accents (deep enough to read on yellow) ---- */
---brand-gold:#B8560B;
+/* ---- Brand amber: logo star, wordmark accents, links and focus (reads on yellow at 4.8:1) ---- */
+--brand-amber:#B8560B;
+--brand-amber-deep:#8F4208;
 
 /* ---- Hairline outline: a light warm neutral for borders ---- */
 --outline:#F5E6B8;
@@ -80,8 +82,8 @@
 --text-muted:var(--beige-500);
 --text-on-accent:#393632;
 --text-inverse:#FFF9E0;
---text-link:var(--plum-600);
---text-link-hover:var(--plum-700);
+--text-link:var(--brand-amber);
+--text-link-hover:var(--brand-amber-deep);
 
 --accent-primary:var(--coral-500);
 --accent-primary-hover:var(--coral-600);
@@ -91,7 +93,7 @@
 --accent-calm:var(--sage-500);
 --accent-calm-hover:var(--sage-600);
 --accent-danger:var(--danger);
---focus-ring:var(--plum-600);
+--focus-ring:var(--brand-amber);
 
 /* ---- Bloom gradients (banner / CTA band) ---- */
 --gradient-banner:linear-gradient(90deg,var(--beige-200),var(--beige-300),rgb(255 230 128 / 0.35));

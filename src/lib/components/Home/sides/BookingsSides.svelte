@@ -142,7 +142,7 @@
 	}
 
 	.picked {
-		background: var(--sage-300);
+		background: var(--plum-300);
 		box-shadow: var(--shadow-sm);
 	}
 

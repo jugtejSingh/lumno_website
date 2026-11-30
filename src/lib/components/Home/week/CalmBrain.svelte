@@ -52,7 +52,7 @@
 		font-weight: 700;
 		letter-spacing: var(--ls-wide);
 		text-transform: uppercase;
-		background: var(--sage-300);
+		background: var(--plum-300);
 		border: 1px solid var(--outline);
 		border-radius: var(--radius-pill);
 		padding: 2px 10px;
@@ -92,7 +92,7 @@
 	.ending {
 		margin-top: auto;
 		padding: 16px;
-		background: var(--sage-300);
+		background: var(--plum-300);
 		border: 1px solid var(--outline);
 		border-radius: var(--radius-md);
 	}

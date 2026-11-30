@@ -155,7 +155,7 @@
 	}
 
 	.switch.on {
-		background: var(--sage-300);
+		background: var(--plum-300);
 	}
 
 	.knob {
@@ -251,7 +251,7 @@
 	}
 
 	.face :global(.chip-sage) {
-		background: var(--sage-300);
+		background: var(--plum-300);
 	}
 
 	.face :global(.chip-citrus) {

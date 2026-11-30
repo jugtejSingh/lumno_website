@@ -46,10 +46,10 @@
 	}
 
 	.star {
-		fill: var(--brand-gold);
+		fill: var(--brand-amber);
 	}
 
 	.sparkle {
-		fill: var(--brand-gold);
+		fill: var(--brand-amber);
 	}
 </style>

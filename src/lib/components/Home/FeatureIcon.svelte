@@ -38,7 +38,7 @@
 	}
 
 	.accent-sage {
-		--accent: var(--sage-300);
+		--accent: var(--plum-300);
 	}
 
 	.accent-citrus {

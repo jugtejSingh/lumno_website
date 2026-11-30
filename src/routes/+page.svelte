@@ -35,7 +35,7 @@
 		--text-accent: var(--text-primary);
 		--text-link: var(--text-primary);
 		--text-link-hover: var(--text-primary);
-		--brand-word: var(--brand-gold);
+		--brand-word: var(--brand-amber);
 		min-height: 100vh;
 		background: var(--surface-app);
 		color: var(--text-primary);
