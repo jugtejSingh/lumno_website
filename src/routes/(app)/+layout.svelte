@@ -200,7 +200,7 @@
 		align-items: center;
 		justify-content: space-between;
 		padding: 16px clamp(16px, 4vw, 24px);
-		background-color: rgb(255 253 247 / 0.9);
+		background-color: rgb(247 243 237 / 0.9);
 		backdrop-filter: blur(16px);
 		box-shadow: 0 4px 20px -2px rgb(54 40 40 / 0.05);
 	}

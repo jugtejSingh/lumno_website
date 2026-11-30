@@ -3,7 +3,7 @@
 </script>
 
 <section class="banner">
-	<div class="glow glow-yellow" aria-hidden="true"></div>
+	<div class="glow glow-primary" aria-hidden="true"></div>
 	<div class="glow glow-secondary" aria-hidden="true"></div>
 
 	<div class="banner-body">
@@ -44,12 +44,12 @@
 		pointer-events: none;
 	}
 
-	.glow-yellow {
+	.glow-primary {
 		right: -32px;
 		top: -32px;
 		width: 176px;
 		height: 176px;
-		background: rgb(253 230 138 / 0.3);
+		background: rgb(133 139 115 / 0.3);
 		filter: blur(40px);
 	}
 
@@ -58,7 +58,7 @@
 		bottom: -40px;
 		width: 144px;
 		height: 144px;
-		background: rgb(255 212 59 / 0.35);
+		background: rgb(198 164 156 / 0.35);
 		filter: blur(24px);
 	}
 

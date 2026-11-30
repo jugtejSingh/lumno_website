@@ -33,7 +33,7 @@
 	.nav-item.active {
 		background: var(--coral-400);
 		color: var(--text-on-accent);
-		box-shadow: var(--shadow-glow-yellow);
+		box-shadow: var(--shadow-glow-primary);
 	}
 
 	/* actions, not destinations: lighter, never "active", no coral hover */
