@@ -72,7 +72,9 @@
 				{[...links, ...accountLinks].find((l) => l.href === page.url.pathname)?.label ?? ''}
 			</div>
 			<div class="app-header-right">
-				<Avatar name={data.user.name} />
+				<a href="/t/{data.therapist.slug}" class="profile-link" aria-label="Your profile">
+					<Avatar name={data.user.name} />
+				</a>
 				<MobileNav>
 					{#each links as link (link.href)}
 						<a href={link.href}>{link.label}</a>
@@ -213,7 +215,22 @@
 		color: var(--text-primary);
 	}
 
-	.app-header-right {
+	.profile-link {
+		display: flex;
+		border-radius: var(--radius-pill);
+		transition: box-shadow var(--duration-fast) var(--ease-standard);
+	}
+
+	.profile-link:hover {
+		box-shadow: var(--shadow-md);
+	}
+
+	.profile-link:focus-visible {
+		outline: none;
+		box-shadow: var(--shadow-focus);
+	}
+
+		.app-header-right {
 		display: flex;
 		align-items: center;
 		gap: 10px;
