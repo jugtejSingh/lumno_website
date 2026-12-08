@@ -1,0 +1,2 @@
+CREATE TYPE "public"."profile_visibility" AS ENUM('private', 'therapists', 'public');--> statement-breakpoint
+ALTER TABLE "therapist_settings" ADD COLUMN "profile_visibility" "profile_visibility" DEFAULT 'private' NOT NULL;

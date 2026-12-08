@@ -4,6 +4,10 @@
 	import Avatar from '$lib/components/utils/Avatar.svelte';
 	import Tag from '$lib/components/utils/Tag.svelte';
 	import Button from '$lib/components/utils/Button.svelte';
+	import { enhance } from '$lib/enhance';
+	import { toast } from 'svelte-sonner';
+	import { untrack } from 'svelte';
+	import type { ProfileVisibility } from '$lib/profileAccess';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -15,8 +19,7 @@
 		hybrid: 'Remote & in-person'
 	};
 
-	type Visibility = 'public' | 'therapists' | 'private';
-	const VISIBILITY_OPTIONS: { value: Visibility; label: string; hint: string }[] = [
+	const VISIBILITY_OPTIONS: { value: ProfileVisibility; label: string; hint: string }[] = [
 		{ value: 'public', label: 'Public', hint: 'Anyone with the link can see this page.' },
 		{
 			value: 'therapists',
@@ -26,8 +29,8 @@
 		{ value: 'private', label: 'Private', hint: 'Only you can see this page.' }
 	];
 
-	// visual only for now: nothing is saved yet
-	let visibility = $state<Visibility>('private');
+	// shown straight away on click, put back if the save fails
+	let visibility = $state<ProfileVisibility>(untrack(() => data.visibility));
 	const visibilityHint = $derived(VISIBILITY_OPTIONS.find((o) => o.value === visibility)!.hint);
 
 	const metaLine = $derived(
@@ -42,6 +45,8 @@
 
 <svelte:head>
 	<title>{data.profile.name} · Lumno</title>
+	<!-- kept out of search engines until there's an explicit "let search engines list me" option -->
+	<meta name="robots" content="noindex" />
 </svelte:head>
 
 <div class="page">
@@ -81,20 +86,43 @@
 			<Card>
 				<div class="section">
 					<div class="section-title">Who can see this page</div>
-					<div class="segmented" role="radiogroup" aria-label="Who can see this page">
+					<form
+						class="segmented"
+						method="POST"
+						action="?/setVisibility"
+						aria-label="Who can see this page"
+						use:enhance={({ submitter }) => {
+							const previous = visibility;
+							const picked = submitter?.getAttribute('value');
+							if (picked) {
+								visibility = picked as ProfileVisibility;
+							}
+							return async ({ result, update }) => {
+								await update({ reset: false });
+								if (result.type === 'success') {
+									toast.success('Saved');
+								} else {
+									visibility = previous;
+									if (result.type === 'failure') {
+										toast.error('Could not save. Please try again.');
+									}
+								}
+							};
+						}}
+					>
 						{#each VISIBILITY_OPTIONS as option (option.value)}
 							<button
-								type="button"
-								role="radio"
-								aria-checked={visibility === option.value}
+								type="submit"
+								name="visibility"
+								value={option.value}
+								aria-pressed={visibility === option.value}
 								class:active={visibility === option.value}
-								onclick={() => (visibility = option.value)}
 							>
 								{option.label}
 							</button>
 						{/each}
-					</div>
-					<div class="helper">{visibilityHint} <em>(Not saved yet.)</em></div>
+					</form>
+					<div class="helper">{visibilityHint}</div>
 				</div>
 			</Card>
 		{/if}

@@ -23,6 +23,12 @@ import { paymentPack } from './payments.schema';
 // 'hybrid' means the client picks online/in_person at booking time (see appointmentModalityEnum)
 export const slotModalityEnum = pgEnum('slot_modality', ['online', 'in_person', 'hybrid']);
 export const appointmentModalityEnum = pgEnum('appointment_modality', ['online', 'in_person']);
+// who can open the therapist's profile page (/t/[slug]); rules in profileAccess.ts
+export const profileVisibilityEnum = pgEnum('profile_visibility', [
+	'private',
+	'therapists',
+	'public'
+]);
 export const appointmentStatusEnum = pgEnum('appointment_status', [
 	'confirmed',
 	'cancelled',
@@ -67,6 +73,8 @@ export const therapistSettings = pgTable('therapist_settings', {
 	// in listReferralTherapists, not just hidden in the UI.
 	referralShowYears: boolean('referral_show_years').notNull().default(true),
 	referralShowRate: boolean('referral_show_rate').notNull().default(true),
+	// private = owner only, therapists = community members (referralVisible on), public = anyone
+	profileVisibility: profileVisibilityEnum('profile_visibility').notNull().default('private'),
 	// headings the therapist wants on every client profile (max 20, see clientFields.ts).
 	// Values live in client.customFields keyed by heading id.
 	clientFieldHeadings: jsonb('client_field_headings')
