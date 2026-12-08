@@ -104,7 +104,7 @@
 
 	{#if data.therapists.length === 0}
 		<div class="empty">
-			{data.q ? 'No colleagues match that search.' : 'No colleagues have opted in yet.'}
+			{data.q ? 'No colleagues match that search.' : 'No other colleagues have joined yet.'}
 		</div>
 	{/if}
 
@@ -121,7 +121,8 @@
 	{/if}
 
 	<div class="footnote">
-		Only practitioners who've opted in appear here. Manage your own visibility in Settings.
+		Everyone listed here has joined the community. Edit your own card in Settings, or leave the
+		community from there.
 	</div>
 </div>
 

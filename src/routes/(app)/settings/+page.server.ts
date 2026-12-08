@@ -6,6 +6,7 @@ import { therapist } from '$lib/server/db/schema';
 import { auth } from '$lib/server/auth';
 import { getOrCreateSubscription } from '$lib/server/billing';
 import { getReferralProfile, updateReferralProfile } from '$lib/server/referrals';
+import { COMMUNITY_PROFILE_FIELD_LABELS, missingCommunityFields } from '$lib/community';
 import { hasUnclaimedCredit } from '$lib/server/billingReferrals';
 import {
 	getNotificationSettings,
@@ -189,6 +190,16 @@ export const actions: Actions = {
 			referralShowYears: form.get('referralShowYears') === 'on',
 			referralShowRate: form.get('referralShowRate') === 'on'
 		};
+		// referralVisible is community membership: it can't be on without a bio and a specialty
+		if (referral.referralVisible) {
+			const missing = missingCommunityFields(referral);
+			if (missing.length > 0) {
+				const list = missing.map((f) => COMMUNITY_PROFILE_FIELD_LABELS[f].toLowerCase());
+				return fail(400, {
+					message: `To be in the community, add ${list.join(' and ')} to your community profile.`
+				});
+			}
+		}
 
 		// ---- notifications ----
 		const notifications = {

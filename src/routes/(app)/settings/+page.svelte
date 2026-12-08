@@ -14,6 +14,7 @@
 	import { tick, untrack } from 'svelte';
 	import { enhance } from '$lib/enhance';
 	import { BOOKING_WINDOW_CHOICES } from '$lib/bookingSchedule';
+	import { missingCommunityFields } from '$lib/community';
 	import { invalidateAll } from '$app/navigation';
 	import { toast } from 'svelte-sonner';
 	import type { PageData, ActionData } from './$types';
@@ -233,6 +234,12 @@
 	const specialtyTags = $derived(
 		specialties.map((label, i) => ({ label, color: colors[i % colors.length] }))
 	);
+	// the community switch stays locked until the required fields are filled in
+	const canJoinCommunity = $derived(
+		missingCommunityFields({ bio, tags: specialties }).length === 0
+	);
+	let showCommunityHint = $state(false);
+
 	const formatValue = $derived(FORMAT_OPTIONS.find((o) => o.label === formatLabel)?.value ?? '');
 
 	function removeTag(label: string) {
@@ -350,7 +357,7 @@
 	/>
 
 	<Card>
-		<div class="section">
+		<div class="section" id="community-profile">
 			<div class="section-title">
 				Community Profile<InfoTip
 					label="Community Profile"
@@ -371,7 +378,7 @@
 			</div>
 			<div>
 				<div class="field-label">
-					Specialties (optional)<InfoTip
+					Specialties<InfoTip
 						label="Specialties"
 						text="Tags on your community card so other practitioners know who to send your way. Add the services you offer (e.g. consultations, coaching, workshops), specialist areas (e.g. beginners, teams), the problems you help with and practical details (e.g. online, sliding scale)."
 					/>
@@ -431,15 +438,20 @@
 			<div class="section-title">Community Visibility</div>
 			<Switch
 				label="List Me in the Community"
-				info="On: other practitioners can find you. Off: you're hidden from the list. Your clients aren't affected either way."
+				info="On: you're a member. Other practitioners can find you, and you can open the Community tab. Off: you're hidden and the Community tab is closed to you. Your clients aren't affected either way."
 				bind:checked={visible}
+				locked={!visible && !canJoinCommunity}
+				onlockedclick={() => (showCommunityHint = true)}
 			/>
 			<div class="helper">
 				{#if visible}
-					You're visible to other practitioners on the Community page. Turn this off any time to
-					disappear from that list.
+					You're in the community. Turn this off any time to leave: you'll be hidden from the list
+					and lose access to the Community tab.
+				{:else if !canJoinCommunity && showCommunityHint}
+					Add a bio and at least one specialty in Community Profile above to join.
 				{:else}
-					You're hidden from the Community page. Turn this on when you're open to taking referrals.
+					You're not in the community. Turn this on to join. By joining you agree to the community
+					guidelines.
 				{/if}
 			</div>
 			<Switch
