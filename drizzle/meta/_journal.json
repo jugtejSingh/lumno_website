@@ -64,6 +64,13 @@
       "when": 1796738185706,
       "tag": "0008_profile_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796746574216,
+      "tag": "0009_community_posts",
+      "breakpoints": true
     }
   ]
 }

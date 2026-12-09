@@ -22,6 +22,12 @@ import type { WeeklyDay } from '$lib/types/slots';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const TABLES = [
+	'community_report',
+	'community_comment_like',
+	'community_post_like',
+	'community_comment',
+	'community_post_image',
+	'community_post',
 	'client_note',
 	'referral',
 	'razorpay_event',

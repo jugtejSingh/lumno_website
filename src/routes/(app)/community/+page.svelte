@@ -1,237 +1,388 @@
 <script lang="ts">
 	import Card from '$lib/components/utils/Card.svelte';
 	import Avatar from '$lib/components/utils/Avatar.svelte';
-	import Badge from '$lib/components/utils/Badge.svelte';
 	import Tag from '$lib/components/utils/Tag.svelte';
-	import Input from '$lib/components/utils/Input.svelte';
 	import Button from '$lib/components/utils/Button.svelte';
-	import Dialog from '$lib/components/utils/Dialog.svelte';
-	import { untrack } from 'svelte';
-	import { goto } from '$app/navigation';
+	import PostComposer from '$lib/components/Community/PostComposer.svelte';
+	import PostCard from '$lib/components/Community/PostCard.svelte';
+	import GroupsCard from '$lib/components/Community/GroupsCard.svelte';
+	import BrowseGroupsDialog from '$lib/components/Community/BrowseGroupsDialog.svelte';
+	import { COMMUNITY_GUIDELINES } from '$lib/community';
+	import { toast } from 'svelte-sonner';
+	import type { CommunityGroup, FeedPost } from '$lib/types/community';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
 
-	// search box draft: seeded from the initial URL query only; the effect below owns updates
-	let query = $state(untrack(() => data.q));
-	let selectedId = $state<string | null>(null);
+	const TAG_COLORS = ['plum', 'coral', 'sage', 'citrus'] as const;
+	const HOUR = 60 * 60 * 1000;
 
-	// debounced server-side search — resets to page 1 on every change
-	let firstRun = true;
-	$effect(() => {
-		const q = query;
-		if (firstRun) {
-			firstRun = false;
-			return;
+	// FAKE DATA: front-end preview only. Replaced by the real feed loader when posting is built.
+	function ago(ms: number): Date {
+		return new Date(Date.now() - ms);
+	}
+	let posts = $state<FeedPost[]>([
+		{
+			id: 5,
+			author: { name: 'Asha Rao', headline: 'Anxiety · CBT · Pune', slug: null },
+			body: "Just finished a 3-day workshop on ACT for chronic pain 🌱 Biggest takeaway: values work lands so much better when it comes after defusion, not before.\n\nHappy to share my notes if anyone's interested!",
+			images: [],
+			createdAt: ago(2 * HOUR),
+			edited: false,
+			likeCount: 14,
+			likedByMe: false,
+			commentCount: 5,
+			isMine: false
+		},
+		{
+			id: 4,
+			author: { name: 'Rohan Mehta', headline: 'Couples · Gottman Method · Mumbai', slug: null },
+			body: "Our peer supervision circle meets every second Saturday. This month we're looking at rupture and repair. Sign-up form here: https://example.com/peer-circle — all orientations welcome.",
+			images: [{ url: null, width: 1200, height: 675 }],
+			createdAt: ago(5 * HOUR),
+			edited: true,
+			likeCount: 8,
+			likedByMe: true,
+			commentCount: 2,
+			isMine: false
+		},
+		{
+			id: 3,
+			author: {
+				name: 'Meera Iyer',
+				headline: 'Child & Adolescent · Play Therapy · Bengaluru',
+				slug: null
+			},
+			body: 'Finally set up my new play therapy room! 🧸🎨 Took three months but so worth it.',
+			images: [
+				{ url: null, width: 1080, height: 1350 },
+				{ url: null, width: 1200, height: 800 },
+				{ url: null, width: 1200, height: 800 }
+			],
+			createdAt: ago(26 * HOUR),
+			edited: false,
+			likeCount: 31,
+			likedByMe: false,
+			commentCount: 9,
+			isMine: false
+		},
+		{
+			id: 2,
+			author: { name: 'Kabir Singh', headline: 'Trauma · EMDR · Delhi', slug: null },
+			body: 'Looking for a colleague in Chennai who works with adolescents and speaks Tamil. Have a family who needs an in-person fit. DM me!',
+			images: [],
+			createdAt: ago(3 * 24 * HOUR),
+			edited: false,
+			likeCount: 3,
+			likedByMe: false,
+			commentCount: 0,
+			isMine: false
+		},
+		{
+			id: 1,
+			author: { name: 'Nisha Kapoor', headline: 'Grief · Narrative Therapy · Remote', slug: null },
+			body: 'Book rec for anyone working with grief: "The Wild Edge of Sorrow". Gentle and very practical.',
+			images: [
+				{ url: null, width: 1000, height: 1000 },
+				{ url: null, width: 1000, height: 1000 }
+			],
+			createdAt: ago(9 * 24 * HOUR),
+			edited: false,
+			likeCount: 0,
+			likedByMe: false,
+			commentCount: 0,
+			isMine: false
 		}
-		const timer = setTimeout(() => {
-			let href = '?';
-			if (q.trim()) {
-				href = `?q=${encodeURIComponent(q.trim())}`;
-			}
-			goto(href, { keepFocus: true, noScroll: true });
-		}, 250);
-		return () => clearTimeout(timer);
-	});
+	]);
 
-	const totalPages = $derived(Math.max(1, Math.ceil(data.total / data.perPage)));
-	const selected = $derived(data.therapists.find((t) => t.id === selectedId) ?? null);
+	// FAKE DATA: groups that exist on the platform, with the viewer's status in each
+	let groups = $state<CommunityGroup[]>([
+		{
+			id: 1,
+			name: 'CBT Practitioners',
+			description: 'Worksheets, case formulation questions and new research on CBT.',
+			memberCount: 248,
+			privacy: 'public',
+			myStatus: 'member'
+		},
+		{
+			id: 2,
+			name: 'Grief & Loss Circle',
+			description: 'A small, private space for therapists working with bereavement.',
+			memberCount: 61,
+			privacy: 'private',
+			myStatus: 'member'
+		},
+		{
+			id: 3,
+			name: 'Pune Therapists',
+			description: 'Referrals, meetups and local resources for practitioners in Pune.',
+			memberCount: 39,
+			privacy: 'public',
+			myStatus: 'member'
+		},
+		{
+			id: 4,
+			name: 'Child & Adolescent Mental Health',
+			description: 'Play therapy, school liaison and working with parents.',
+			memberCount: 173,
+			privacy: 'public',
+			myStatus: 'none'
+		},
+		{
+			id: 5,
+			name: 'EMDR & Trauma',
+			description: 'For EMDR-trained clinicians: protocols, consultation and training news.',
+			memberCount: 92,
+			privacy: 'private',
+			myStatus: 'none'
+		},
+		{
+			id: 6,
+			name: 'Starting a Private Practice',
+			description: 'Pricing, paperwork, marketing and the business side of solo practice.',
+			memberCount: 310,
+			privacy: 'public',
+			myStatus: 'none'
+		},
+		{
+			id: 7,
+			name: 'Queer Affirmative Therapists',
+			description: 'Peer support and resources for LGBTQIA+ affirmative practice.',
+			memberCount: 84,
+			privacy: 'private',
+			myStatus: 'none'
+		},
+		{
+			id: 8,
+			name: 'Mumbai Peer Supervision',
+			description: 'Monthly in-person peer supervision for Mumbai-based therapists.',
+			memberCount: 27,
+			privacy: 'public',
+			myStatus: 'none'
+		}
+	]);
+	let browseGroupsOpen = $state(false);
+	const myGroups = $derived(groups.filter((g) => g.myStatus === 'member'));
 
-	function metaLine(format: string | null, location: string | null): string {
-		const parts = [];
-		if (format) {
-			parts.push(format);
+	function joinGroup(group: CommunityGroup) {
+		const target = groups.find((g) => g.id === group.id);
+		if (!target) return;
+		if (target.privacy === 'private') {
+			target.myStatus = 'requested';
+			toast.success(`Request sent to ${target.name} (preview only)`);
+		} else {
+			target.myStatus = 'member';
+			target.memberCount += 1;
+			toast.success(`Joined ${target.name} (preview only)`);
 		}
-		if (location) {
-			parts.push(location);
-		}
-		return parts.join(' · ');
 	}
 
-	function pageHref(p: number): string {
-		let href = `?page=${p}`;
-		if (data.q.trim()) {
-			href = `?q=${encodeURIComponent(data.q.trim())}&page=${p}`;
-		}
-		return href;
+	const me = $derived({
+		name: data.user.name,
+		slug: data.therapist.slug,
+		tags: data.therapist.tags,
+		location: data.therapist.location
+	});
+
+	function addPost(body: string) {
+		const nextId = Math.max(0, ...posts.map((p) => p.id)) + 1;
+		posts = [
+			{
+				id: nextId,
+				author: {
+					name: me.name,
+					headline: [...me.tags.slice(0, 2), me.location].filter(Boolean).join(' · '),
+					slug: me.slug
+				},
+				body,
+				images: [],
+				createdAt: new Date(),
+				edited: false,
+				likeCount: 0,
+				likedByMe: false,
+				commentCount: 0,
+				isMine: true
+			},
+			...posts
+		];
+		toast.success('Posted (preview only, not saved)');
+	}
+
+	function toggleLike(post: FeedPost) {
+		post.likedByMe = !post.likedByMe;
+		post.likeCount += post.likedByMe ? 1 : -1;
 	}
 </script>
 
-<div class="community">
-	<div class="header">
-		<div class="title-row">
-			<div class="title">Community</div>
-			<Badge tone="warning">Beta</Badge>
-		</div>
-		<div class="subtitle">
-			Your personal practitioner community — find a colleague for a client who needs a different fit
-		</div>
-	</div>
-
-	<div class="beta-notice">
-		<span>This feature is in beta — enhancements are coming soon.</span>
-	</div>
-
-	<Input placeholder="Search by name or specialty" bind:value={query} />
-
-	<div class="grid">
-		{#each data.therapists as t (t.id)}
-			<Card interactive>
-				<button type="button" class="card-btn" onclick={() => (selectedId = t.id)}>
-					<div class="card-head">
-						<Avatar name={t.name} size={38} />
-						<div class="card-head-info">
-							<div class="card-name">{t.name}</div>
-							{#if metaLine(t.format, t.location)}
-								<div class="card-format">{metaLine(t.format, t.location)}</div>
-							{/if}
-						</div>
-						<Badge tone="success">Open</Badge>
-					</div>
+<div class="layout">
+	<aside class="left">
+		<Card>
+			<div class="me">
+				<div class="me-cover" aria-hidden="true"></div>
+				<div class="me-avatar">
+					<Avatar name={me.name} size={64} />
+				</div>
+				<a class="me-name" href="/t/{me.slug}">{me.name}</a>
+				{#if me.location}
+					<div class="me-meta">{me.location}</div>
+				{/if}
+				{#if me.tags.length > 0}
 					<div class="tag-row">
-						{#each t.specialtyTags as s (s.label)}
-							<Tag color={s.color}>{s.label}</Tag>
+						{#each me.tags.slice(0, 3) as tag, i (tag)}
+							<Tag color={TAG_COLORS[i % TAG_COLORS.length]}>{tag}</Tag>
 						{/each}
 					</div>
-					<div class="bio">{t.bio}</div>
-					{#if t.rate}
-						<div class="rate">{t.rate} / session</div>
-					{/if}
-				</button>
+				{/if}
+				<Button variant="secondary" size="sm" href="/t/{me.slug}">View profile</Button>
+			</div>
+		</Card>
+	</aside>
+
+	<main class="center">
+		<PostComposer name={me.name} onpost={addPost} />
+
+		<!-- the right column (with Your groups) is hidden on smaller screens -->
+		<div class="groups-mobile">
+			<Button variant="secondary" size="sm" onclick={() => (browseGroupsOpen = true)}>
+				Groups ({myGroups.length})
+			</Button>
+		</div>
+
+		<div class="preview-note">Preview: these posts are sample data and nothing is saved yet.</div>
+
+		{#each posts as post (post.id)}
+			<PostCard
+				{post}
+				onlike={() => toggleLike(post)}
+				oncomment={() => toast('Comments are coming soon')}
+			/>
+		{:else}
+			<Card>
+				<div class="empty">No posts yet. Be the first to share something with colleagues.</div>
 			</Card>
 		{/each}
-	</div>
+	</main>
 
-	{#if data.therapists.length === 0}
-		<div class="empty">
-			{data.q ? 'No colleagues match that search.' : 'No other colleagues have joined yet.'}
-		</div>
-	{/if}
-
-	{#if totalPages > 1}
-		<div class="pager">
-			{#if data.page > 1}
-				<Button variant="secondary" size="sm" href={pageHref(data.page - 1)}>Previous</Button>
-			{/if}
-			<span class="pager-label">Page {data.page} of {totalPages}</span>
-			{#if data.page < totalPages}
-				<Button variant="secondary" size="sm" href={pageHref(data.page + 1)}>Next</Button>
-			{/if}
-		</div>
-	{/if}
-
-	<div class="footnote">
-		Everyone listed here has joined the community. Edit your own card in Settings, or leave the
-		community from there.
-	</div>
+	<aside class="right">
+		<GroupsCard groups={myGroups} onbrowse={() => (browseGroupsOpen = true)} />
+		<Card>
+			<div class="side">
+				<div class="side-title">Find colleagues</div>
+				<p class="side-text">
+					Search the directory by name or specialty to find someone to refer a client to.
+				</p>
+				<Button variant="secondary" size="sm" href="/community/directory">Open directory</Button>
+			</div>
+		</Card>
+		<Card>
+			<div class="side">
+				<div class="side-title">Community guidelines</div>
+				<ul class="guidelines">
+					{#each COMMUNITY_GUIDELINES.slice(0, 3) as g (g.title)}
+						<li>{g.title}</li>
+					{/each}
+				</ul>
+			</div>
+		</Card>
+	</aside>
 </div>
 
-<Dialog open={selected !== null} title={selected?.name ?? ''} onclose={() => (selectedId = null)}>
-	{#if selected}
-		<div class="detail">
-			<div class="detail-head">
-				<Avatar name={selected.name} size={48} />
-				<div>
-					<div class="detail-name">{selected.name}</div>
-					{#if metaLine(selected.format, selected.location) || selected.years !== null}
-						<div class="detail-meta">
-							{[
-								metaLine(selected.format, selected.location),
-								selected.years !== null ? `${selected.years} yrs experience` : ''
-							]
-								.filter(Boolean)
-								.join(' · ')}
-						</div>
-					{/if}
-				</div>
-			</div>
-			<div class="tag-row">
-				{#each selected.specialtyTags as s (s.label)}
-					<Tag color={s.color}>{s.label}</Tag>
-				{/each}
-			</div>
-			<div class="detail-bio">{selected.bio}</div>
-			{#if selected.rate}
-				<div class="detail-rate">{selected.rate} / session</div>
-			{/if}
-		</div>
-	{/if}
-</Dialog>
+<BrowseGroupsDialog
+	open={browseGroupsOpen}
+	{groups}
+	onclose={() => (browseGroupsOpen = false)}
+	onjoin={joinGroup}
+/>
 
 <style>
-	.community {
-		display: flex;
-		flex-direction: column;
-		gap: 20px;
-		max-width: 1040px;
-	}
-
-	.title-row {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-	}
-
-	.title {
-		font-family: var(--font-display);
-		font-weight: 600;
-		font-size: clamp(24px, 5vw, 32px);
-		color: var(--text-primary);
-	}
-
-	.subtitle {
-		font-family: var(--font-display);
-		font-weight: 600;
-		font-size: 16px;
-		color: var(--text-muted);
-		margin-top: 2px;
-	}
-
-	.beta-notice {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		font-size: 13px;
-		color: var(--text-muted);
-	}
-
-	.grid {
+	.layout {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-		gap: 16px;
+		grid-template-columns: 240px minmax(0, 1fr) 280px;
+		gap: 20px;
+		align-items: start;
+		max-width: 1180px;
 	}
 
-	.card-btn {
+	.left,
+	.right {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
-		height: 100%;
-		width: 100%;
-		border: none;
-		background: transparent;
-		text-align: left;
-		cursor: pointer;
-		padding: 0;
-		font-family: var(--font-body);
+		gap: 16px;
+		position: sticky;
+		top: 16px;
 	}
 
-	.card-head {
+	.center {
 		display: flex;
-		align-items: center;
-		gap: 10px;
-	}
-
-	.card-head-info {
-		flex: 1;
+		flex-direction: column;
+		gap: 16px;
 		min-width: 0;
 	}
 
-	.card-name {
-		font-weight: 700;
-		color: var(--text-primary);
+	.groups-mobile {
+		display: none;
 	}
 
-	.card-format {
+	@media (max-width: 1100px) {
+		.layout {
+			grid-template-columns: 220px minmax(0, 1fr);
+		}
+		.right {
+			display: none;
+		}
+		.groups-mobile {
+			display: flex;
+			justify-content: flex-end;
+		}
+	}
+
+	@media (max-width: 760px) {
+		.layout {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.left {
+			display: none;
+		}
+	}
+
+	.me {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		text-align: center;
+		gap: 8px;
+		margin: -24px -24px 0;
+		padding-bottom: 4px;
+	}
+
+	.me-cover {
+		align-self: stretch;
+		height: 64px;
+		background: var(--gradient-banner);
+		border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+	}
+
+	.me-avatar {
+		margin-top: -40px;
+		border-radius: var(--radius-pill);
+		border: 3px solid var(--surface-card);
+		background: var(--surface-card);
+	}
+
+	.me-name {
+		font-weight: 700;
+		font-size: 16px;
+		color: var(--text-primary);
+		text-decoration: none;
+		padding: 0 16px;
+	}
+
+	.me-name:hover {
+		text-decoration: underline;
+	}
+
+	.me-meta {
 		font-size: 12px;
 		color: var(--text-muted);
 	}
@@ -240,74 +391,51 @@
 		display: flex;
 		gap: 6px;
 		flex-wrap: wrap;
+		justify-content: center;
+		padding: 0 16px;
 	}
 
-	.bio {
-		font-size: 13px;
-		color: var(--text-secondary);
-		line-height: var(--lh-relaxed);
-		flex: 1;
-		overflow: hidden;
-	}
-
-	.rate {
-		font-family: var(--font-mono);
-		font-size: 13px;
-		color: var(--text-muted);
-	}
-
-	.pager {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-	}
-
-	.pager-label {
-		font-size: 13px;
-		color: var(--text-muted);
-	}
-
-	.empty,
-	.footnote {
-		color: var(--text-muted);
-		font-size: 14px;
-	}
-
-	.footnote {
+	.preview-note {
 		font-size: 12px;
+		color: var(--text-muted);
+		text-align: center;
 	}
 
-	.detail {
+	.empty {
+		font-size: 14px;
+		color: var(--text-muted);
+		text-align: center;
+		padding: 16px 0;
+	}
+
+	.side {
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: 10px;
+		align-items: flex-start;
 	}
 
-	.detail-head {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-	}
-
-	.detail-name {
-		font-weight: 700;
+	.side-title {
+		font-family: var(--font-display);
+		font-weight: 600;
+		font-size: 16px;
 		color: var(--text-primary);
 	}
 
-	.detail-meta {
+	.side-text {
+		margin: 0;
 		font-size: 13px;
-		color: var(--text-muted);
-	}
-
-	.detail-bio {
-		font-size: 14px;
 		color: var(--text-secondary);
 		line-height: var(--lh-relaxed);
 	}
 
-	.detail-rate {
-		font-family: var(--font-mono);
-		font-size: 14px;
-		color: var(--text-primary);
+	.guidelines {
+		margin: 0;
+		padding-left: 18px;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		font-size: 13px;
+		color: var(--text-secondary);
 	}
 </style>

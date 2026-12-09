@@ -21,7 +21,7 @@
 
 	<h3>Finding a colleague</h3>
 	<p>
-		On <a href="/community">Community</a>, search by name or specialty and click a card to read the
+		In <a href="/community/directory">Community → Directory</a>, search by name or specialty and click a card to read the
 		practitioner's full profile.
 	</p>
 

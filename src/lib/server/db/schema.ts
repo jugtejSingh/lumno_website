@@ -9,3 +9,4 @@ export * from './ai.schema';
 export * from './resources.schema';
 export * from './phoneVerification.schema';
 export * from './intake.schema';
+export * from './community.schema';
