@@ -343,8 +343,9 @@ see and do what), since that's where bugs would leak content.
 
 ## Open questions
 
-- When someone leaves the community, should their posts and comments stay (attributed to them),
-  be hidden, or show as "former member"? (Recommended: hide them while they're out, restore them
-  if they rejoin.)
+- ~~When someone leaves the community, what happens to their posts and comments?~~ **Decided:**
+  everything of theirs (posts, comments, likes, group memberships) is hidden while they're out,
+  and comes back if they rejoin. Nothing is hard-deleted unless the whole account is. Leaving a
+  single group is different: their content in that group stays visible.
 - Should organizations get an automatic private group for their members?
 - Who are the platform admins at launch?

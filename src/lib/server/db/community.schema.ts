@@ -15,10 +15,101 @@ import {
 import { user } from './auth.schema';
 import { therapist } from './users.schema';
 
-// Community posts and everything attached to them. Design: docs/community_posts_schema.md.
+// Community posts, groups and everything attached to them. Design: docs/community_posts_schema.md
+// and docs/community_groups_schema.md.
 // Busy tables use bigint identity ids; columns pointing at therapist/user stay text (their ids
 // are UUIDs). "Deleted" (by the author) and "hidden" (by a moderator) both keep the row; every
 // query that shows content must filter out rows with either set.
+
+export const communityGroupRoleEnum = pgEnum('community_group_role', ['founder', 'admin', 'member']);
+
+// active: in the group. left: left it themselves. away: left the COMMUNITY while active here;
+// set back to active when they rejoin the community. removed: taken out by an admin, or unbanned.
+// banned: can't rejoin until unbanned.
+export const communityGroupMemberStatusEnum = pgEnum('community_group_member_status', [
+	'active',
+	'left',
+	'away',
+	'removed',
+	'banned'
+]);
+
+// Public only for now: every community member can read every group.
+export const communityGroup = pgTable(
+	'community_group',
+	{
+		id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+		// made from the name at creation; never changes on rename, so links keep working.
+		// Names themselves don't have to be unique.
+		slug: text('slug').notNull().unique(),
+		name: text('name').notNull(),
+		description: text('description').notNull(),
+		rules: text('rules'),
+		// free text typed by admins; the server trims them and drops case-insensitive duplicates
+		tags: text('tags').array().notNull().default([]),
+		coverS3Key: text('cover_s3_key'),
+		// history only. The current founder is the 'founder' row in community_group_member.
+		createdByTherapistId: text('created_by_therapist_id').references(() => therapist.id, {
+			onDelete: 'set null'
+		}),
+		// set when the founder deletes it
+		deletedAt: timestamp('deleted_at', { withTimezone: true }),
+		// set when a Lumno moderator removes it
+		hiddenAt: timestamp('hidden_at', { withTimezone: true }),
+		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+		updatedAt: timestamp('updated_at', { withTimezone: true })
+			.defaultNow()
+			.$onUpdate(() => new Date())
+			.notNull()
+	},
+	(table) => [
+		index('community_group_directory_idx').on(table.createdAt, table.id),
+		check(
+			'community_group_name_length',
+			sql`char_length(btrim(${table.name})) between 3 and 80`
+		),
+		check(
+			'community_group_description_length',
+			sql`char_length(btrim(${table.description})) >= 1 and char_length(${table.description}) <= 1000`
+		),
+		check(
+			'community_group_rules_length',
+			sql`${table.rules} is null or char_length(${table.rules}) <= 3000`
+		),
+		check('community_group_tags_count', sql`cardinality(${table.tags}) <= 5`)
+	]
+);
+
+// One row per therapist per group, never deleted while the account exists: leaving, removal and
+// bans are statuses, so history and bans always line up with the same therapist id.
+export const communityGroupMember = pgTable(
+	'community_group_member',
+	{
+		groupId: bigint('group_id', { mode: 'number' })
+			.notNull()
+			.references(() => communityGroup.id, { onDelete: 'cascade' }),
+		therapistId: text('therapist_id')
+			.notNull()
+			.references(() => therapist.id, { onDelete: 'cascade' }),
+		role: communityGroupRoleEnum('role').notNull().default('member'),
+		status: communityGroupMemberStatusEnum('status').notNull().default('active'),
+		// when they last became active
+		joinedAt: timestamp('joined_at', { withTimezone: true }).defaultNow().notNull(),
+		updatedAt: timestamp('updated_at', { withTimezone: true })
+			.defaultNow()
+			.$onUpdate(() => new Date())
+			.notNull()
+	},
+	(table) => [
+		primaryKey({ columns: [table.groupId, table.therapistId] }),
+		// one founder per group
+		uniqueIndex('community_group_member_founder_uq')
+			.on(table.groupId)
+			.where(sql`${table.role} = 'founder'`),
+		index('community_group_member_therapist_idx').on(table.therapistId, table.status),
+		index('community_group_member_group_idx').on(table.groupId, table.status, table.joinedAt)
+	]
+);
 
 export const communityReportReasonEnum = pgEnum('community_report_reason', [
 	'client_identifiable',
@@ -42,6 +133,10 @@ export const communityPost = pgTable(
 		therapistId: text('therapist_id')
 			.notNull()
 			.references(() => therapist.id, { onDelete: 'cascade' }),
+		// null = a main-feed post; set = posted in that group. A post never moves between them.
+		groupId: bigint('group_id', { mode: 'number' }).references(() => communityGroup.id, {
+			onDelete: 'cascade'
+		}),
 		// plain text as typed (emojis, URLs, line breaks). Never HTML: links are made clickable
 		// when shown.
 		body: text('body').notNull(),
@@ -57,6 +152,7 @@ export const communityPost = pgTable(
 	(table) => [
 		index('community_post_feed_idx').on(table.createdAt, table.id),
 		index('community_post_therapist_idx').on(table.therapistId, table.createdAt),
+		index('community_post_group_idx').on(table.groupId, table.createdAt, table.id),
 		check(
 			'community_post_body_length',
 			sql`char_length(btrim(${table.body})) >= 1 and char_length(${table.body}) <= 5000`
@@ -159,11 +255,14 @@ export const communityReport = pgTable(
 		reporterTherapistId: text('reporter_therapist_id')
 			.notNull()
 			.references(() => therapist.id, { onDelete: 'cascade' }),
-		// exactly one of postId / commentId is set
+		// exactly one of postId / commentId / groupId is set
 		postId: bigint('post_id', { mode: 'number' }).references(() => communityPost.id, {
 			onDelete: 'cascade'
 		}),
 		commentId: bigint('comment_id', { mode: 'number' }).references(() => communityComment.id, {
+			onDelete: 'cascade'
+		}),
+		groupId: bigint('group_id', { mode: 'number' }).references(() => communityGroup.id, {
 			onDelete: 'cascade'
 		}),
 		reason: communityReportReasonEnum('reason').notNull(),
@@ -185,9 +284,12 @@ export const communityReport = pgTable(
 		uniqueIndex('community_report_open_comment_uq')
 			.on(table.reporterTherapistId, table.commentId)
 			.where(sql`${table.status} = 'open' and ${table.commentId} is not null`),
+		uniqueIndex('community_report_open_group_uq')
+			.on(table.reporterTherapistId, table.groupId)
+			.where(sql`${table.status} = 'open' and ${table.groupId} is not null`),
 		check(
 			'community_report_one_target',
-			sql`(${table.postId} is null) <> (${table.commentId} is null)`
+			sql`num_nonnulls(${table.postId}, ${table.commentId}, ${table.groupId}) = 1`
 		),
 		check(
 			'community_report_details_length',
@@ -196,10 +298,34 @@ export const communityReport = pgTable(
 	]
 );
 
+export const communityGroupRelations = relations(communityGroup, ({ one, many }) => ({
+	createdBy: one(therapist, {
+		fields: [communityGroup.createdByTherapistId],
+		references: [therapist.id]
+	}),
+	members: many(communityGroupMember),
+	posts: many(communityPost)
+}));
+
+export const communityGroupMemberRelations = relations(communityGroupMember, ({ one }) => ({
+	group: one(communityGroup, {
+		fields: [communityGroupMember.groupId],
+		references: [communityGroup.id]
+	}),
+	therapist: one(therapist, {
+		fields: [communityGroupMember.therapistId],
+		references: [therapist.id]
+	})
+}));
+
 export const communityPostRelations = relations(communityPost, ({ one, many }) => ({
 	author: one(therapist, {
 		fields: [communityPost.therapistId],
 		references: [therapist.id]
+	}),
+	group: one(communityGroup, {
+		fields: [communityPost.groupId],
+		references: [communityGroup.id]
 	}),
 	images: many(communityPostImage),
 	comments: many(communityComment),

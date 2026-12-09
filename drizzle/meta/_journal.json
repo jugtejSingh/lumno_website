@@ -71,6 +71,13 @@
       "when": 1796746574216,
       "tag": "0009_community_posts",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796839565008,
+      "tag": "0010_community_groups",
+      "breakpoints": true
     }
   ]
 }
