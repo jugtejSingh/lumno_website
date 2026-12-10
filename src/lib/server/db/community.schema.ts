@@ -247,6 +247,50 @@ export const communityCommentLike = pgTable(
 	]
 );
 
+// One-way follows: no approval, no status. Unfollow and "remove follower" delete the row.
+// Design: docs/community_follows.md. Counts and lists are visible to their owner only, and
+// queries must leave out therapists who have left the community.
+export const communityFollow = pgTable(
+	'community_follow',
+	{
+		followerId: text('follower_id')
+			.notNull()
+			.references(() => therapist.id, { onDelete: 'cascade' }),
+		followeeId: text('followee_id')
+			.notNull()
+			.references(() => therapist.id, { onDelete: 'cascade' }),
+		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+	},
+	(table) => [
+		primaryKey({ columns: [table.followerId, table.followeeId] }),
+		// "my followers", newest first, and the follower count
+		index('community_follow_followee_idx').on(table.followeeId, table.createdAt),
+		check('community_follow_not_self', sql`${table.followerId} <> ${table.followeeId}`)
+	]
+);
+
+// Stored one-way (who blocked whom), but every rule applies in BOTH directions, so checks look
+// up both sides. Blocking must delete follows both ways in the same transaction as this insert.
+// The blocked person is never told.
+export const communityBlock = pgTable(
+	'community_block',
+	{
+		blockerId: text('blocker_id')
+			.notNull()
+			.references(() => therapist.id, { onDelete: 'cascade' }),
+		blockedId: text('blocked_id')
+			.notNull()
+			.references(() => therapist.id, { onDelete: 'cascade' }),
+		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+	},
+	(table) => [
+		primaryKey({ columns: [table.blockerId, table.blockedId] }),
+		// "who has blocked me", for the both-directions check
+		index('community_block_blocked_idx').on(table.blockedId),
+		check('community_block_not_self', sql`${table.blockerId} <> ${table.blockedId}`)
+	]
+);
+
 // Table only for now: no reporting feature is built yet.
 export const communityReport = pgTable(
 	'community_report',
@@ -376,5 +420,31 @@ export const communityCommentLikeRelations = relations(communityCommentLike, ({ 
 	therapist: one(therapist, {
 		fields: [communityCommentLike.therapistId],
 		references: [therapist.id]
+	})
+}));
+
+export const communityFollowRelations = relations(communityFollow, ({ one }) => ({
+	follower: one(therapist, {
+		fields: [communityFollow.followerId],
+		references: [therapist.id],
+		relationName: 'community_follow_follower'
+	}),
+	followee: one(therapist, {
+		fields: [communityFollow.followeeId],
+		references: [therapist.id],
+		relationName: 'community_follow_followee'
+	})
+}));
+
+export const communityBlockRelations = relations(communityBlock, ({ one }) => ({
+	blocker: one(therapist, {
+		fields: [communityBlock.blockerId],
+		references: [therapist.id],
+		relationName: 'community_block_blocker'
+	}),
+	blocked: one(therapist, {
+		fields: [communityBlock.blockedId],
+		references: [therapist.id],
+		relationName: 'community_block_blocked'
 	})
 }));
