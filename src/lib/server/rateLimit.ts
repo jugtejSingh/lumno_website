@@ -48,3 +48,11 @@ export const intakeSubmitRatelimit = new Ratelimit({
 	limiter: Ratelimit.fixedWindow(10, '1 h'),
 	prefix: 'ratelimit:intake-submit'
 });
+
+// New community posts, keyed by therapist id. Every post lands in every member's feed, so this
+// stops one account flooding it; the global per-IP limit doesn't, since one IP can post slowly.
+export const communityPostRatelimit = new Ratelimit({
+	redis,
+	limiter: Ratelimit.fixedWindow(10, '1 h'),
+	prefix: 'ratelimit:community-post'
+});
