@@ -16,14 +16,14 @@ pair. Built in migration `drizzle/0009_community_posts.sql`.
 | # | Table                    | What it holds                            |
 | - | ------------------------ | ---------------------------------------- |
 | 1 | `community_post`         | The post itself                          |
-| 2 | `community_post_image`   | Up to 4 images per post                  |
+| 2 | `community_post_media`   | Up to 4 photos, or 1 video, per post     |
 | 3 | `community_comment`      | Comments, plus one level of replies      |
 | 4 | `community_post_like`    | Who liked which post                     |
 | 5 | `community_comment_like` | Who liked which comment                  |
 | 6 | `community_report`       | Reports on a post or comment             |
 
 ```
-therapist ──< community_post ──< community_post_image
+therapist ──< community_post ──< community_post_media
                    │
                    ├──< community_post_like >── therapist
                    │
@@ -42,7 +42,7 @@ therapist ──< community_post ──< community_post_image
 | --------------------- | ----------- | -------------------------------------------------------- |
 | `id`                  | bigint, PK  | auto-increment                                           |
 | `therapist_id`        | text        | the author → `therapist.id`, deleted with the therapist  |
-| `body`                | text        | 1–5,000 characters (DB check). See "Post text" below     |
+| `body`                | text        | 0–5,000 characters (DB check). See "Post text" below     |
 | `edited_at`           | timestamptz | null until the author edits it; shows "edited"           |
 | `deleted_at`          | timestamptz | set when the **author** deletes it; row stays            |
 | `hidden_at`           | timestamptz | set when a **moderator** hides it                        |
@@ -57,23 +57,37 @@ therapist ──< community_post ──< community_post_image
 - **Links** are stored as typed. When the post is shown, URLs are detected and turned into
   clickable links. No HTML is ever stored.
 - **Line breaks** are kept.
+- **Empty is allowed** (`''`) for a media-only post. A post with neither text nor media is
+  refused by the server; the DB can't check that, since the media lives in another table.
 - **Formatting (bold, lists, …)** isn't supported in v1. If wanted later, it can be added by
   rendering the same `text` as markdown with the existing sanitized `renderMarkdown`. That needs
   no schema change.
 
-## 2. `community_post_image`
+## 2. `community_post_media`
 
-| Column       | Type     | Notes                                                  |
-| ------------ | -------- | ------------------------------------------------------ |
-| `id`         | bigint, PK | auto-increment                                       |
-| `post_id`    | text     | → `community_post.id`, deleted with the post           |
-| `s3_key`     | text     | where the file is in the existing S3 bucket            |
-| `width`      | integer  | so the feed doesn't jump while images load             |
-| `height`     | integer  |                                                        |
-| `position`   | integer  | display order, 0–3 (DB check), so at most 4 per post   |
-| `created_at` | timestamptz |                                                     |
+Photos and videos on a post. Built as `community_post_image` in `0009`, replaced by this
+table in `0012`; `0013` dropped the width, height and duration columns `0012` first added.
 
-**Unique:** `(post_id, position)`.
+| Column       | Type        | Notes                                                  |
+| ------------ | ----------- | ------------------------------------------------------ |
+| `id`         | bigint, PK  | auto-increment                                         |
+| `post_id`    | bigint      | → `community_post.id`, deleted with the post           |
+| `kind`       | enum        | `image` or `video`                                     |
+| `s3_key`     | text        | where the file is in the existing S3 bucket; unique    |
+| `position`   | integer     | display order, 0–3 (DB check), so at most 4 per post   |
+| `created_at` | timestamptz |                                                        |
+
+**Nothing else is stored.** Media is shown in fixed-size boxes and scaled to fit, so no width,
+height or duration is needed. The S3 key is a UUID made by the server, so no user file name or
+extension is ever kept, and S3 holds the content type checked at upload.
+
+**Unique:** `(post_id, position)`, and at most one `video` row per post (partial unique index).
+
+**Rules the server enforces** (the DB can't express them simply):
+
+- A post has **up to 4 photos or exactly 1 video**, never both.
+- **Only photo and video files** can be uploaded. Nothing else (PDFs, documents, …) can be
+  attached to a post.
 
 ## 3. `community_comment`
 

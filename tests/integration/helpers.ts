@@ -26,7 +26,7 @@ const TABLES = [
 	'community_comment_like',
 	'community_post_like',
 	'community_comment',
-	'community_post_image',
+	'community_post_media',
 	'community_post',
 	'client_note',
 	'referral',

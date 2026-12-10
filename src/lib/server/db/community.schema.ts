@@ -138,7 +138,8 @@ export const communityPost = pgTable(
 			onDelete: 'cascade'
 		}),
 		// plain text as typed (emojis, URLs, line breaks). Never HTML: links are made clickable
-		// when shown.
+		// when shown. Empty ('') for a media-only post; the server refuses a post with neither
+		// text nor media, since a check here can't look at community_post_media.
 		body: text('body').notNull(),
 		editedAt: timestamp('edited_at', { withTimezone: true }),
 		deletedAt: timestamp('deleted_at', { withTimezone: true }),
@@ -153,32 +154,37 @@ export const communityPost = pgTable(
 		index('community_post_feed_idx').on(table.createdAt, table.id),
 		index('community_post_therapist_idx').on(table.therapistId, table.createdAt),
 		index('community_post_group_idx').on(table.groupId, table.createdAt, table.id),
-		check(
-			'community_post_body_length',
-			sql`char_length(btrim(${table.body})) >= 1 and char_length(${table.body}) <= 5000`
-		)
+		check('community_post_body_length', sql`char_length(${table.body}) <= 5000`)
 	]
 );
 
-export const communityPostImage = pgTable(
-	'community_post_image',
+export const communityPostMediaKindEnum = pgEnum('community_post_media_kind', ['image', 'video']);
+
+// Photos and videos attached to a post: up to 4 photos, or exactly 1 video, never both. The DB
+// enforces the 4-item cap and the 1-video cap; "not both" and the allowed file formats (photo
+// and video types only) are enforced by the upload and create endpoints.
+// No size, duration, name or extension is stored: media is shown in fixed-size boxes scaled to
+// fit, the S3 key is a server-made UUID, and S3 keeps the verified content type on the object.
+export const communityPostMedia = pgTable(
+	'community_post_media',
 	{
 		id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
 		postId: bigint('post_id', { mode: 'number' })
 			.notNull()
 			.references(() => communityPost.id, { onDelete: 'cascade' }),
+		kind: communityPostMediaKindEnum('kind').notNull(),
 		s3Key: text('s3_key').notNull().unique(),
-		// stored so the feed can reserve the right space before the image loads
-		width: integer('width').notNull(),
-		height: integer('height').notNull(),
-		// display order; 0–3 caps a post at 4 images
+		// display order; 0–3 caps a post at 4 items
 		position: integer('position').notNull(),
 		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 	},
 	(table) => [
-		uniqueIndex('community_post_image_position_uq').on(table.postId, table.position),
-		check('community_post_image_position_range', sql`${table.position} between 0 and 3`),
-		check('community_post_image_size_positive', sql`${table.width} > 0 and ${table.height} > 0`)
+		uniqueIndex('community_post_media_position_uq').on(table.postId, table.position),
+		// at most one video per post
+		uniqueIndex('community_post_media_one_video_uq')
+			.on(table.postId)
+			.where(sql`${table.kind} = 'video'`),
+		check('community_post_media_position_range', sql`${table.position} between 0 and 3`)
 	]
 );
 
@@ -371,14 +377,14 @@ export const communityPostRelations = relations(communityPost, ({ one, many }) =
 		fields: [communityPost.groupId],
 		references: [communityGroup.id]
 	}),
-	images: many(communityPostImage),
+	media: many(communityPostMedia),
 	comments: many(communityComment),
 	likes: many(communityPostLike)
 }));
 
-export const communityPostImageRelations = relations(communityPostImage, ({ one }) => ({
+export const communityPostMediaRelations = relations(communityPostMedia, ({ one }) => ({
 	post: one(communityPost, {
-		fields: [communityPostImage.postId],
+		fields: [communityPostMedia.postId],
 		references: [communityPost.id]
 	})
 }));

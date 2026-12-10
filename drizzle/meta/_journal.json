@@ -85,6 +85,20 @@
       "when": 1796903967687,
       "tag": "0011_community_follows",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796923425417,
+      "tag": "0012_sudden_quasimodo",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796925504022,
+      "tag": "0013_community_post_media_trim",
+      "breakpoints": true
     }
   ]
 }
