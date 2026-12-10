@@ -25,6 +25,18 @@ export type FeedPost = {
 	isMine: boolean;
 };
 
+// A post as GET /community/posts returns it. Kept small for now; it grows into FeedPost as
+// likes, comments and images are wired up.
+export type LatestPost = {
+	id: number;
+	body: string;
+	createdAt: Date;
+	author: {
+		name: string;
+		slug: string;
+	};
+};
+
 // A group as the sidebar card and browse modal show it. Fake data for now.
 export type CommunityGroup = {
 	id: number;

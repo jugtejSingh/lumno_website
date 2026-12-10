@@ -8,6 +8,7 @@
 	import GroupsCard from '$lib/components/Community/GroupsCard.svelte';
 	import BrowseGroupsDialog from '$lib/components/Community/BrowseGroupsDialog.svelte';
 	import { COMMUNITY_GUIDELINES } from '$lib/community';
+	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import type { CommunityGroup, FeedPost } from '$lib/types/community';
 	import type { PageData } from './$types';
@@ -15,85 +16,10 @@
 	let { data }: { data: PageData } = $props();
 
 	const TAG_COLORS = ['plum', 'coral', 'sage', 'citrus'] as const;
-	const HOUR = 60 * 60 * 1000;
 
-	// FAKE DATA: front-end preview only. Replaced by the real feed loader when posting is built.
-	function ago(ms: number): Date {
-		return new Date(Date.now() - ms);
-	}
-	let posts = $state<FeedPost[]>([
-		{
-			id: 5,
-			author: { name: 'Asha Rao', headline: 'Anxiety · CBT · Pune', slug: null },
-			body: "Just finished a 3-day workshop on ACT for chronic pain 🌱 Biggest takeaway: values work lands so much better when it comes after defusion, not before.\n\nHappy to share my notes if anyone's interested!",
-			images: [],
-			createdAt: ago(2 * HOUR),
-			edited: false,
-			likeCount: 14,
-			likedByMe: false,
-			commentCount: 5,
-			isMine: false
-		},
-		{
-			id: 4,
-			author: { name: 'Rohan Mehta', headline: 'Couples · Gottman Method · Mumbai', slug: null },
-			body: "Our peer supervision circle meets every second Saturday. This month we're looking at rupture and repair. Sign-up form here: https://example.com/peer-circle — all orientations welcome.",
-			images: [{ url: null, width: 1200, height: 675 }],
-			createdAt: ago(5 * HOUR),
-			edited: true,
-			likeCount: 8,
-			likedByMe: true,
-			commentCount: 2,
-			isMine: false
-		},
-		{
-			id: 3,
-			author: {
-				name: 'Meera Iyer',
-				headline: 'Child & Adolescent · Play Therapy · Bengaluru',
-				slug: null
-			},
-			body: 'Finally set up my new play therapy room! 🧸🎨 Took three months but so worth it.',
-			images: [
-				{ url: null, width: 1080, height: 1350 },
-				{ url: null, width: 1200, height: 800 },
-				{ url: null, width: 1200, height: 800 }
-			],
-			createdAt: ago(26 * HOUR),
-			edited: false,
-			likeCount: 31,
-			likedByMe: false,
-			commentCount: 9,
-			isMine: false
-		},
-		{
-			id: 2,
-			author: { name: 'Kabir Singh', headline: 'Trauma · EMDR · Delhi', slug: null },
-			body: 'Looking for a colleague in Chennai who works with adolescents and speaks Tamil. Have a family who needs an in-person fit. DM me!',
-			images: [],
-			createdAt: ago(3 * 24 * HOUR),
-			edited: false,
-			likeCount: 3,
-			likedByMe: false,
-			commentCount: 0,
-			isMine: false
-		},
-		{
-			id: 1,
-			author: { name: 'Nisha Kapoor', headline: 'Grief · Narrative Therapy · Remote', slug: null },
-			body: 'Book rec for anyone working with grief: "The Wild Edge of Sorrow". Gentle and very practical.',
-			images: [
-				{ url: null, width: 1000, height: 1000 },
-				{ url: null, width: 1000, height: 1000 }
-			],
-			createdAt: ago(9 * 24 * HOUR),
-			edited: false,
-			likeCount: 0,
-			likedByMe: false,
-			commentCount: 0,
-			isMine: false
-		}
-	]);
+	// Real posts from the load. Copied into local state so the composer and like button can
+	// still update the page; neither is saved yet.
+	let posts = $state<FeedPost[]>(untrack(() => structuredClone(data.posts)));
 
 	// FAKE DATA: groups that exist on the platform, with the viewer's status in each
 	let groups = $state<CommunityGroup[]>([
@@ -249,7 +175,7 @@
 			</Button>
 		</div>
 
-		<div class="preview-note">Preview: these posts are sample data and nothing is saved yet.</div>
+		<div class="preview-note">Posting and likes aren't saved yet.</div>
 
 		{#each posts as post (post.id)}
 			<PostCard
