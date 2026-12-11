@@ -17,8 +17,8 @@
 
 	const TAG_COLORS = ['plum', 'coral', 'sage', 'citrus'] as const;
 
-	// Real posts from the load. Copied into local state so the composer and like button can
-	// still update the page; neither is saved yet.
+	// Real posts from the load. Copied into local state so the like button can still update
+	// the page; likes aren't saved yet.
 	let posts = $state<FeedPost[]>(untrack(() => structuredClone(data.posts)));
 
 	// FAKE DATA: groups that exist on the platform, with the viewer's status in each
@@ -111,30 +111,6 @@
 		location: data.therapist.location
 	});
 
-	function addPost(body: string) {
-		const nextId = Math.max(0, ...posts.map((p) => p.id)) + 1;
-		posts = [
-			{
-				id: nextId,
-				author: {
-					name: me.name,
-					headline: [...me.tags.slice(0, 2), me.location].filter(Boolean).join(' · '),
-					slug: me.slug
-				},
-				body,
-				images: [],
-				createdAt: new Date(),
-				edited: false,
-				likeCount: 0,
-				likedByMe: false,
-				commentCount: 0,
-				isMine: true
-			},
-			...posts
-		];
-		toast.success('Posted (preview only, not saved)');
-	}
-
 	function toggleLike(post: FeedPost) {
 		post.likedByMe = !post.likedByMe;
 		post.likeCount += post.likedByMe ? 1 : -1;
@@ -166,7 +142,7 @@
 	</aside>
 
 	<main class="center">
-		<PostComposer name={me.name} onpost={addPost} />
+		<PostComposer name={me.name} />
 
 		<!-- the right column (with Your groups) is hidden on smaller screens -->
 		<div class="groups-mobile">
@@ -175,7 +151,7 @@
 			</Button>
 		</div>
 
-		<div class="preview-note">Posting and likes aren't saved yet.</div>
+		<div class="preview-note">Likes aren't saved yet.</div>
 
 		{#each posts as post (post.id)}
 			<PostCard

@@ -3,7 +3,7 @@ import { listLatestPosts } from '$lib/server/communityPosts';
 import type { FeedPost, LatestPost } from '$lib/types/community';
 
 // LatestPost only carries what the GET returns so far. PostCard needs a full FeedPost, so the
-// parts that aren't built yet (author line, images, edits, likes, comments) get empty values.
+// parts that aren't built yet (author line, edits, likes, comments) get empty values.
 function toFeedPostWithEmptyExtras(post: LatestPost): FeedPost {
 	return {
 		id: post.id,
@@ -13,7 +13,7 @@ function toFeedPostWithEmptyExtras(post: LatestPost): FeedPost {
 			slug: post.author.slug
 		},
 		body: post.body,
-		images: [],
+		media: post.media,
 		createdAt: post.createdAt,
 		edited: false,
 		likeCount: 0,

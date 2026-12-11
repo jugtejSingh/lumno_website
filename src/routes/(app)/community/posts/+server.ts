@@ -7,10 +7,20 @@ import {
 	listLatestPosts,
 	parsePostBody
 } from '$lib/server/communityPosts';
+import { verifyUploadedMedia, type MediaVerifyError } from '$lib/server/communityMedia';
 import { communityPostRatelimit } from '$lib/server/rateLimit';
+import { readJsonObject } from '$lib/server/jsonBody';
+import { isUniqueViolation } from '$lib/server/dbErrors';
+
+const MEDIA_ERROR_MESSAGES: Record<MediaVerifyError, string> = {
+	invalid: 'Attach up to 4 photos or 1 video',
+	bad_key: "One of the files couldn't be found. Please upload it again.",
+	not_uploaded: "One of the files didn't finish uploading or isn't a supported photo or video",
+	bad_mix: 'A video has to be posted on its own, without photos'
+};
 
 // GET /community/posts
-// The newest posts on the system.
+// The newest posts on the system, with their photos and videos.
 export const GET: RequestHandler = async ({ locals }) => {
 	await requireCommunityMember(locals.therapistId!);
 
@@ -18,27 +28,29 @@ export const GET: RequestHandler = async ({ locals }) => {
 	return json({ posts });
 };
 
-// POST /community/posts   { "body": "..." }
-// Creates a text post in the main feed. Returns 201 { post }.
+// POST /community/posts   { "body"?: "...", "media"?: ["<key>", ...] }
+// Creates a post in the main feed. Needs text, media, or both. media keys come from
+// POST /community/posts/media, in the order they should show. Returns 201 { post }.
 // Validation runs before the limiter so a bad request doesn't use up the hour's posts.
 export const POST: RequestHandler = async ({ locals, request }) => {
 	const therapistId = locals.therapistId!;
 	await requireCommunityMember(therapistId);
 
-	let requestBody: unknown;
-	try {
-		requestBody = await request.json();
-	} catch {
-		error(400, 'Invalid JSON body');
-	}
-	if (requestBody === null || typeof requestBody !== 'object') {
-		error(400, 'Invalid JSON body');
+	const requestBody = await readJsonObject(request);
+
+	const postText = parsePostBody(requestBody.body);
+	if (postText === null) {
+		error(400, `Post text can be at most ${MAX_POST_BODY_LENGTH} characters`);
 	}
 
-	const rawPostText = (requestBody as Record<string, unknown>).body;
-	const postText = parsePostBody(rawPostText);
-	if (postText === null) {
-		error(400, `Post text must be between 1 and ${MAX_POST_BODY_LENGTH} characters`);
+	const mediaResult = await verifyUploadedMedia(therapistId, requestBody.media);
+	if ('error' in mediaResult) {
+		error(400, MEDIA_ERROR_MESSAGES[mediaResult.error]);
+	}
+	const media = mediaResult.media;
+
+	if (postText === '' && media.length === 0) {
+		error(400, 'Add some text or a photo or video');
 	}
 
 	const { success } = await communityPostRatelimit.limit(therapistId);
@@ -51,6 +63,15 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 		name: locals.user!.name,
 		slug: locals.therapist!.slug
 	};
-	const post = await createPost(author, postText);
-	return json({ post }, { status: 201 });
+
+	try {
+		const post = await createPost(author, postText, media);
+		return json({ post }, { status: 201 });
+	} catch (err) {
+		// the same upload key sent again, e.g. a double-clicked Post button
+		if (isUniqueViolation(err)) {
+			error(400, 'One of these files is already on another post');
+		}
+		throw err;
+	}
 };

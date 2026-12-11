@@ -1,12 +1,5 @@
-// A post as the feed shows it. Fake data fills this for now; the real feed loader will
-// return the same shape.
-export type FeedPostImage = {
-	// real posts: a signed S3 URL. Fake data: null, drawn as a coloured placeholder
-	url: string | null;
-	width: number;
-	height: number;
-};
-
+// A post as the feed shows it. Built from LatestPost in the page load; likes, comments and
+// the author headline are still empty there.
 export type FeedPost = {
 	id: number;
 	author: {
@@ -16,7 +9,8 @@ export type FeedPost = {
 		slug: string | null;
 	};
 	body: string;
-	images: FeedPostImage[];
+	// in display order; up to 4 photos, or 1 video
+	media: LatestPostMedia[];
 	createdAt: Date;
 	edited: boolean;
 	likeCount: number;
@@ -27,14 +21,23 @@ export type FeedPost = {
 
 // A post as GET /community/posts returns it. Kept small for now; it grows into FeedPost as
 // likes, comments and images are wired up.
+export type LatestPostMedia = {
+	kind: 'image' | 'video';
+	// signed S3 URL, valid for an hour
+	url: string;
+};
+
 export type LatestPost = {
 	id: number;
+	// '' for a media-only post
 	body: string;
 	createdAt: Date;
 	author: {
 		name: string;
 		slug: string;
 	};
+	// in display order; up to 4 photos, or 1 video
+	media: LatestPostMedia[];
 };
 
 // A group as the sidebar card and browse modal show it. Fake data for now.

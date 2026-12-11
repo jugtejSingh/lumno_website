@@ -15,12 +15,10 @@
 	} = $props();
 
 	const segments = $derived(linkify(post.body));
-	const PLACEHOLDER_COLORS = [
-		'var(--plum-300)',
-		'var(--coral-300)',
-		'var(--sage-300)',
-		'var(--citrus-300)'
-	];
+
+	// A post has up to 4 photos, or exactly one video on its own.
+	const photos = $derived(post.media.filter((item) => item.kind === 'image'));
+	const video = $derived(post.media.find((item) => item.kind === 'video') ?? null);
 
 	function timeAgo(date: Date): string {
 		const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
@@ -61,37 +59,25 @@
 			</div>
 		</header>
 
-		<p class="body">
-			{#each segments as seg, i (i)}
-				{#if seg.kind === 'link'}
-					<a href={seg.href} target="_blank" rel="noopener noreferrer nofollow">{seg.text}</a>
-				{:else}
-					{seg.text}
-				{/if}
-			{/each}
-		</p>
-
-		{#if post.images.length > 0}
-			<div class="images count-{Math.min(post.images.length, 4)}">
-				{#each post.images.slice(0, 4) as img, i (i)}
-					{#if img.url}
-						<img
-							src={img.url}
-							alt=""
-							width={img.width}
-							height={img.height}
-							style="aspect-ratio: {img.width} / {img.height}"
-							loading="lazy"
-						/>
+		{#if post.body}
+			<p class="body">
+				{#each segments as seg, i (i)}
+					{#if seg.kind === 'link'}
+						<a href={seg.href} target="_blank" rel="noopener noreferrer nofollow">{seg.text}</a>
 					{:else}
-						<div
-							class="placeholder"
-							style="aspect-ratio: {img.width} / {img.height}; background: {PLACEHOLDER_COLORS[
-								i % PLACEHOLDER_COLORS.length
-							]}"
-							aria-hidden="true"
-						></div>
+						{seg.text}
 					{/if}
+				{/each}
+			</p>
+		{/if}
+
+		{#if video}
+			<!-- svelte-ignore a11y_media_has_caption -->
+			<video class="video" src={video.url} controls preload="metadata" playsinline></video>
+		{:else if photos.length > 0}
+			<div class="images count-{Math.min(photos.length, 4)}">
+				{#each photos.slice(0, 4) as photo, i (i)}
+					<img src={photo.url} alt="" loading="lazy" />
 				{/each}
 			</div>
 		{/if}
@@ -196,16 +182,16 @@
 		margin: 0 -4px;
 	}
 
-	.images img,
-	.images .placeholder {
+	/* We don't store photo dimensions, so every photo is cropped to fill its cell. */
+	.images img {
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
 		display: block;
+		background: var(--surface-sunken);
 	}
 
-	.images.count-1 img,
-	.images.count-1 .placeholder {
+	.images.count-1 img {
 		max-height: 480px;
 	}
 
@@ -215,7 +201,7 @@
 
 	.images.count-2 > *,
 	.images.count-4 > * {
-		aspect-ratio: 1 / 1 !important;
+		aspect-ratio: 1 / 1;
 	}
 
 	.images.count-3 {
@@ -225,7 +211,7 @@
 	}
 
 	.images.count-3 > * {
-		aspect-ratio: auto !important;
+		min-height: 0;
 	}
 
 	.images.count-3 > :first-child {
@@ -234,6 +220,15 @@
 
 	.images.count-4 {
 		grid-template-columns: 1fr 1fr;
+	}
+
+	.video {
+		display: block;
+		width: calc(100% + 8px);
+		max-height: 520px;
+		margin: 0 -4px;
+		border-radius: var(--radius-md);
+		background: #000;
 	}
 
 	.counts {
