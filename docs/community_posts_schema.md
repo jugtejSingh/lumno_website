@@ -16,7 +16,7 @@ pair. Built in migration `drizzle/0009_community_posts.sql`.
 | # | Table                    | What it holds                            |
 | - | ------------------------ | ---------------------------------------- |
 | 1 | `community_post`         | The post itself                          |
-| 2 | `community_post_media`   | Up to 4 photos, or 1 video, per post     |
+| 2 | `community_post_media`   | Up to 4 photos or videos per post        |
 | 3 | `community_comment`      | Comments, plus one level of replies      |
 | 4 | `community_post_like`    | Who liked which post                     |
 | 5 | `community_comment_like` | Who liked which comment                  |
@@ -66,7 +66,8 @@ therapist ──< community_post ──< community_post_media
 ## 2. `community_post_media`
 
 Photos and videos on a post. Built as `community_post_image` in `0009`, replaced by this
-table in `0012`; `0013` dropped the width, height and duration columns `0012` first added.
+table in `0012`; `0013` dropped the width, height and duration columns `0012` first added;
+`0014` dropped the one-video-per-post index so photos and videos can be mixed.
 
 | Column       | Type        | Notes                                                  |
 | ------------ | ----------- | ------------------------------------------------------ |
@@ -81,11 +82,13 @@ table in `0012`; `0013` dropped the width, height and duration columns `0012` fi
 height or duration is needed. The S3 key is a UUID made by the server, so no user file name or
 extension is ever kept, and S3 holds the content type checked at upload.
 
-**Unique:** `(post_id, position)`, and at most one `video` row per post (partial unique index).
+**Unique:** `(post_id, position)`.
 
 **Rules the server enforces** (the DB can't express them simply):
 
-- A post has **up to 4 photos or exactly 1 video**, never both.
+- A post has **up to 4 items, photos and videos in any mix** (the DB's 0–3 position check
+  also caps it at 4).
+- All the files on a post **add up to at most 30 MB**, checked against the sizes S3 stored.
 - **Only photo and video files** can be uploaded. Nothing else (PDFs, documents, …) can be
   attached to a post.
 

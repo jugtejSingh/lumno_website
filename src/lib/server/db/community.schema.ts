@@ -160,9 +160,9 @@ export const communityPost = pgTable(
 
 export const communityPostMediaKindEnum = pgEnum('community_post_media_kind', ['image', 'video']);
 
-// Photos and videos attached to a post: up to 4 photos, or exactly 1 video, never both. The DB
-// enforces the 4-item cap and the 1-video cap; "not both" and the allowed file formats (photo
-// and video types only) are enforced by the upload and create endpoints.
+// Photos and videos attached to a post: up to 4 items in any mix of photos and videos. The DB
+// enforces the 4-item cap; the 30 MB total per post and the allowed file formats (photo and
+// video types only) are enforced by the upload and create endpoints.
 // No size, duration, name or extension is stored: media is shown in fixed-size boxes scaled to
 // fit, the S3 key is a server-made UUID, and S3 keeps the verified content type on the object.
 export const communityPostMedia = pgTable(
@@ -180,10 +180,6 @@ export const communityPostMedia = pgTable(
 	},
 	(table) => [
 		uniqueIndex('community_post_media_position_uq').on(table.postId, table.position),
-		// at most one video per post
-		uniqueIndex('community_post_media_one_video_uq')
-			.on(table.postId)
-			.where(sql`${table.kind} = 'video'`),
 		check('community_post_media_position_range', sql`${table.position} between 0 and 3`)
 	]
 );
