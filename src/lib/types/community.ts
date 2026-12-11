@@ -9,7 +9,7 @@ export type FeedPost = {
 		slug: string | null;
 	};
 	body: string;
-	// in display order; up to 4 photos, or 1 video
+	// in display order; up to 4 photos and videos in any mix
 	media: LatestPostMedia[];
 	createdAt: Date;
 	edited: boolean;
@@ -36,7 +36,7 @@ export type LatestPost = {
 		name: string;
 		slug: string;
 	};
-	// in display order; up to 4 photos, or 1 video
+	// in display order; up to 4 photos and videos in any mix
 	media: LatestPostMedia[];
 };
 

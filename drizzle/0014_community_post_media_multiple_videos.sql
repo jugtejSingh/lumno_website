@@ -1,0 +1,1 @@
+DROP INDEX "community_post_media_one_video_uq";

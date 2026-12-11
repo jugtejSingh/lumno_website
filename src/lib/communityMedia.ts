@@ -7,11 +7,12 @@ export type CommunityMediaKind = 'image' | 'video';
 export const COMMUNITY_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const COMMUNITY_VIDEO_TYPES = ['video/mp4'];
 
-export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-export const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
-
-// A post has up to this many photos, or exactly one video on its own.
+// A post has up to this many items, photos and videos in any mix.
 export const MAX_MEDIA_PER_POST = 4;
+
+// All the files on one post together can be at most this big. There's no separate limit per
+// file, so a single photo or video can also be up to this size.
+export const MAX_MEDIA_BYTES_PER_POST = 30 * 1024 * 1024;
 
 // null for any type that isn't an allowed photo or video type.
 export function mediaKindForContentType(contentType: string): CommunityMediaKind | null {
@@ -24,9 +25,15 @@ export function mediaKindForContentType(contentType: string): CommunityMediaKind
 	return null;
 }
 
-export function maxBytesForMediaKind(kind: CommunityMediaKind): number {
-	if (kind === 'video') {
-		return MAX_VIDEO_BYTES;
+export function totalMediaBytes(fileSizesInBytes: number[]): number {
+	let total = 0;
+	for (const sizeInBytes of fileSizesInBytes) {
+		total += sizeInBytes;
 	}
-	return MAX_IMAGE_BYTES;
+	return total;
+}
+
+// True when files of these sizes can all go on one post together.
+export function isWithinPostMediaSizeLimit(fileSizesInBytes: number[]): boolean {
+	return totalMediaBytes(fileSizesInBytes) <= MAX_MEDIA_BYTES_PER_POST;
 }

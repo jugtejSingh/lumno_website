@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { headObject, presignedPost } from '$lib/server/storage';
 import {
+	MAX_MEDIA_BYTES_PER_POST,
 	MAX_MEDIA_PER_POST,
-	maxBytesForMediaKind,
+	isWithinPostMediaSizeLimit,
 	mediaKindForContentType,
 	type CommunityMediaKind
 } from '$lib/communityMedia';
@@ -28,11 +29,11 @@ export type VerifiedMedia = {
 
 export type MediaUploadRequestError = 'bad_type' | 'too_large';
 
-// invalid:      not a list of keys, duplicates, or more than MAX_MEDIA_PER_POST
-// bad_key:      a key that isn't one of this therapist's own upload keys
-// not_uploaded: S3 has no such file, or it isn't an allowed type or size
-// bad_mix:      a video together with anything else
-export type MediaVerifyError = 'invalid' | 'bad_key' | 'not_uploaded' | 'bad_mix';
+// invalid:         not a list of keys, duplicates, or more than MAX_MEDIA_PER_POST
+// bad_key:         a key that isn't one of this therapist's own upload keys
+// not_uploaded:    S3 has no such file, or it isn't an allowed type
+// too_large_total: the files together are bigger than MAX_MEDIA_BYTES_PER_POST
+export type MediaVerifyError = 'invalid' | 'bad_key' | 'not_uploaded' | 'too_large_total';
 
 function mediaKeyPrefix(therapistId: string): string {
 	return `community/posts/${therapistId}/`;
@@ -49,11 +50,12 @@ export function isMediaKeyOwnedBy(therapistId: string, key: string): boolean {
 	return UUID_PATTERN.test(rest);
 }
 
-// Step 1, before rate limiting: is this a file we'd accept at all?
+// Step 1, before rate limiting: is this a file we'd accept at all? A single file can be as big
+// as a whole post's allowance; the total across the post's files is checked in step 3.
 export function checkMediaUploadRequest(
 	contentType: unknown,
 	sizeBytes: unknown
-): { kind: CommunityMediaKind; contentType: string } | { error: MediaUploadRequestError } {
+): { contentType: string } | { error: MediaUploadRequestError } {
 	if (typeof contentType !== 'string') {
 		return { error: 'bad_type' };
 	}
@@ -66,21 +68,20 @@ export function checkMediaUploadRequest(
 	if (!isValidSize) {
 		return { error: 'too_large' };
 	}
-	if (sizeBytes > maxBytesForMediaKind(kind)) {
+	if (sizeBytes > MAX_MEDIA_BYTES_PER_POST) {
 		return { error: 'too_large' };
 	}
-	return { kind, contentType };
+	return { contentType };
 }
 
 // Step 1, after rate limiting: a fresh key under this therapist's prefix, and a presigned POST
-// that S3 only honours for that exact key, that content type and up to that kind's size limit.
+// that S3 only honours for that exact key, that content type and up to a post's size allowance.
 export async function createMediaUploadTicket(
 	therapistId: string,
-	contentType: string,
-	kind: CommunityMediaKind
+	contentType: string
 ): Promise<MediaUploadTicket> {
 	const key = mediaKeyPrefix(therapistId) + randomUUID();
-	const post = await presignedPost(key, contentType, maxBytesForMediaKind(kind));
+	const post = await presignedPost(key, contentType, MAX_MEDIA_BYTES_PER_POST);
 	return { key, url: post.url, fields: post.fields };
 }
 
@@ -110,22 +111,9 @@ function parseMediaKeyList(raw: unknown): string[] | null {
 	return keys;
 }
 
-// Up to 4 photos, or exactly one video on its own.
-function isAllowedMediaMix(media: VerifiedMedia[]): boolean {
-	let videoCount = 0;
-	for (const item of media) {
-		if (item.kind === 'video') {
-			videoCount += 1;
-		}
-	}
-	if (videoCount === 0) {
-		return true;
-	}
-	return videoCount === 1 && media.length === 1;
-}
-
-// Step 3: checks every key belongs to this therapist and that S3 really holds an allowed file
-// there. Each file's kind comes from the content type S3 stored, never from the request.
+// Step 3: checks every key belongs to this therapist, that S3 really holds an allowed file
+// there, and that the files together fit in one post. Each file's kind and size come from what
+// S3 stored, never from the request. Photos and videos can be mixed freely.
 export async function verifyUploadedMedia(
 	therapistId: string,
 	rawMedia: unknown
@@ -142,6 +130,7 @@ export async function verifyUploadedMedia(
 	}
 
 	const media: VerifiedMedia[] = [];
+	const fileSizesInBytes: number[] = [];
 	for (const key of keys) {
 		const object = await headObject(key);
 		if (!object || !object.contentType) {
@@ -151,14 +140,12 @@ export async function verifyUploadedMedia(
 		if (kind === null) {
 			return { error: 'not_uploaded' };
 		}
-		if (object.sizeBytes > maxBytesForMediaKind(kind)) {
-			return { error: 'not_uploaded' };
-		}
 		media.push({ key, kind });
+		fileSizesInBytes.push(object.sizeBytes);
 	}
 
-	if (!isAllowedMediaMix(media)) {
-		return { error: 'bad_mix' };
+	if (!isWithinPostMediaSizeLimit(fileSizesInBytes)) {
+		return { error: 'too_large_total' };
 	}
 	return { media };
 }

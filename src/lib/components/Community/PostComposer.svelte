@@ -8,8 +8,8 @@
 	import {
 		COMMUNITY_IMAGE_TYPES,
 		COMMUNITY_VIDEO_TYPES,
+		MAX_MEDIA_BYTES_PER_POST,
 		MAX_MEDIA_PER_POST,
-		maxBytesForMediaKind,
 		mediaKindForContentType,
 		type CommunityMediaKind
 	} from '$lib/communityMedia';
@@ -75,8 +75,8 @@
 		if (kind === null) {
 			return `${file.name}: only JPEG, PNG or WebP photos and MP4 videos can be shared`;
 		}
-		if (file.size > maxBytesForMediaKind(kind)) {
-			return `${file.name}: photos can be up to 10 MB and videos up to 100 MB`;
+		if (file.size > MAX_MEDIA_BYTES_PER_POST) {
+			return `${file.name}: a photo or video can be at most 30 MB`;
 		}
 
 		const pickedHasVideo = alreadyPicked.some((item) => item.kind === 'video');

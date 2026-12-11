@@ -7,11 +7,14 @@ import {
 	type MediaUploadRequestError
 } from '$lib/server/communityMedia';
 import { communityMediaUploadRatelimit } from '$lib/server/rateLimit';
+import { MAX_MEDIA_BYTES_PER_POST } from '$lib/communityMedia';
 import { readJsonObject } from '$lib/server/jsonBody';
+
+const MAX_MEDIA_MEGABYTES_PER_POST = MAX_MEDIA_BYTES_PER_POST / (1024 * 1024);
 
 const UPLOAD_ERROR_MESSAGES: Record<MediaUploadRequestError, string> = {
 	bad_type: 'Only JPEG, PNG or WebP photos and MP4 videos can be shared',
-	too_large: 'Photos can be up to 10 MB and videos up to 100 MB'
+	too_large: `A photo or video can be at most ${MAX_MEDIA_MEGABYTES_PER_POST} MB`
 };
 
 // POST /community/posts/media   { "contentType": "image/jpeg", "sizeBytes": 123456 }
@@ -34,6 +37,6 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 		error(429, "You've uploaded a lot in the last hour. Please try again later.");
 	}
 
-	const ticket = await createMediaUploadTicket(therapistId, checked.contentType, checked.kind);
+	const ticket = await createMediaUploadTicket(therapistId, checked.contentType);
 	return json(ticket, { status: 201 });
 };

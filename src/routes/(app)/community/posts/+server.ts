@@ -8,15 +8,18 @@ import {
 	parsePostBody
 } from '$lib/server/communityPosts';
 import { verifyUploadedMedia, type MediaVerifyError } from '$lib/server/communityMedia';
+import { MAX_MEDIA_BYTES_PER_POST, MAX_MEDIA_PER_POST } from '$lib/communityMedia';
 import { communityPostRatelimit } from '$lib/server/rateLimit';
 import { readJsonObject } from '$lib/server/jsonBody';
 import { isUniqueViolation } from '$lib/server/dbErrors';
 
+const MAX_MEDIA_MEGABYTES_PER_POST = MAX_MEDIA_BYTES_PER_POST / (1024 * 1024);
+
 const MEDIA_ERROR_MESSAGES: Record<MediaVerifyError, string> = {
-	invalid: 'Attach up to 4 photos or 1 video',
+	invalid: `Attach up to ${MAX_MEDIA_PER_POST} photos or videos`,
 	bad_key: "One of the files couldn't be found. Please upload it again.",
 	not_uploaded: "One of the files didn't finish uploading or isn't a supported photo or video",
-	bad_mix: 'A video has to be posted on its own, without photos'
+	too_large_total: `The photos and videos on a post can add up to at most ${MAX_MEDIA_MEGABYTES_PER_POST} MB`
 };
 
 // GET /community/posts

@@ -173,3 +173,43 @@ grid. Clicking any tile, photo or video, opens a **media viewer** modal:
   (real thumbnails) is the follow-up, and it needs a schema change.
 - **Deploy order:** dropping the index while the old code still runs is safe, because the old
   code already refuses 2 videos.
+
+## 6. Follow-up after Stage 3: lock files in place when a post is created
+
+Found in the Stage 2 review (`docs/mixed_media_stage2_review.md`, finding 1). **Agreed: option 1,
+to be done after Stage 3.**
+
+**The problem.** An upload pass is valid for 5 minutes and can be used more than once. Someone
+using the API directly can create a post with small files, then use the same passes again to
+swap each file for a 30 MB one. The post ends up with up to 4 × 30 MB = 120 MB, past the 30 MB
+total. Normal users of the website can't do this. A Supabase bucket setting can't stop it,
+because Supabase only sees one file at a time, not which files belong to the same post.
+
+**The fix.** When a post is created, for each file:
+
+1. The server copies the uploaded file to a final location,
+   `community/posts/<therapistId>/final/<uuid>`. No upload pass is ever issued for that
+   location, so nobody can write to it. Supabase Storage supports this copy, and it happens
+   inside Supabase, so the file never passes through our server.
+2. The server checks the **copy's** type and size, and the 30 MB total, instead of the
+   original's.
+3. The post's `s3_key` stores the final location. No database change is needed.
+4. The original upload is deleted (see the question below).
+
+Re-using an old upload pass after this only writes a stray file that no post uses.
+
+**Files:** `src/lib/server/storage.ts` gets a new `copyObject`. `src/lib/server/communityMedia.ts`
+copies, then checks the copies. `src/lib/server/communityPosts.ts` may need small changes. Plus
+tests.
+
+**Also agreed: delete uploads when a post is refused.** If creating a post is refused for any
+media reason (over 30 MB, wrong type, a file missing), the server deletes the uploaded files
+that request named, since no post will ever use them. Only keys that passed the ownership check
+(the therapist's own folder) are deleted, never anyone else's. A real user who hits this, e.g. on
+an old cached composer during a deploy, only has to pick the files again. This is cleanup only;
+it doesn't close the swap-after-posting gap, which the copy fix does.
+
+**Still to decide:**
+- Delete the original upload after copying? (Recommended: yes, so each file isn't stored twice.)
+- If creating the post fails after the copies are made, delete the copies? (Recommended: yes,
+  as a best-effort cleanup.)

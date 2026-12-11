@@ -58,7 +58,7 @@ export const communityPostRatelimit = new Ratelimit({
 });
 
 // Community photo/video upload slots, keyed by therapist id. Each slot lets the browser put a
-// file of up to 100 MB in the bucket, so this caps how much one account can upload without posting.
+// file of up to 30 MB in the bucket, so this caps how much one account can upload without posting.
 export const communityMediaUploadRatelimit = new Ratelimit({
 	redis,
 	limiter: Ratelimit.fixedWindow(40, '1 h'),
