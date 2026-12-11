@@ -45,3 +45,25 @@ export function missingCommunityFields(profile: {
 	}
 	return missing;
 }
+
+// How long ago a post was made, as the feed and the media viewer show it: "Just now", "5m",
+// "3h", "2d", then the date ("11 Dec") after a week.
+export function formatPostTime(date: Date): string {
+	const secondsAgo = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+	if (secondsAgo < 60) {
+		return 'Just now';
+	}
+	const minutesAgo = Math.floor(secondsAgo / 60);
+	if (minutesAgo < 60) {
+		return `${minutesAgo}m`;
+	}
+	const hoursAgo = Math.floor(minutesAgo / 60);
+	if (hoursAgo < 24) {
+		return `${hoursAgo}h`;
+	}
+	const daysAgo = Math.floor(hoursAgo / 24);
+	if (daysAgo < 7) {
+		return `${daysAgo}d`;
+	}
+	return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}

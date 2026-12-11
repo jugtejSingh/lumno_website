@@ -8,8 +8,10 @@ Status: **approved** (revision 2). Stage 1 (database) in progress.
   the whole post can be at most 30 MB.
 - **Q2:** (a). Build the viewer now with a "Comments are coming soon" area.
 - **Q3:** 30 MB is the max for now.
-- **Q4:** videos in the viewer start playing **muted**. Sound only turns on when the user clicks
-  the video itself (or its mute/unmute button). Opening the viewer never turns sound on.
+- **Q4 (updated in `docs/mixed_media_viewer_polish_plan.md`):** every video starts **muted**,
+  including when moving to another video in the viewer; sound doesn't carry over. Sound comes
+  on only from the small speaker button in the video's own built-in controls (bottom right, no
+  text). There's no separate "Tap for sound" button.
 - **Q5:** yes, photos open in the viewer too.
 - **Q6:** there are no existing posts with media, so there's nothing old to keep working.
 - **Options:** A1 (check the total at create-post time, plus in the composer), B1
@@ -176,7 +178,7 @@ grid. Clicking any tile, photo or video, opens a **media viewer** modal:
 
 ## 6. Follow-up after Stage 3: lock files in place when a post is created
 
-Found in the Stage 2 review (`docs/mixed_media_stage2_review.md`, finding 1). **Agreed: option 1,
+Found in the Stage 2 review (S2-1 in `docs/mixed_media_combined_review.md`). **Agreed: option 1,
 to be done after Stage 3.**
 
 **The problem.** An upload pass is valid for 5 minutes and can be used more than once. Someone

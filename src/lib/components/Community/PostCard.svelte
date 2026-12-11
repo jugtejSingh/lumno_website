@@ -1,8 +1,9 @@
 <script lang="ts">
 	import Card from '$lib/components/utils/Card.svelte';
-	import Avatar from '$lib/components/utils/Avatar.svelte';
-	import { linkify } from '$lib/linkify';
-	import type { FeedPost } from '$lib/types/community';
+	import PostHeader from '$lib/components/Community/PostHeader.svelte';
+	import PostText from '$lib/components/Community/PostText.svelte';
+	import MediaViewer from '$lib/components/Community/MediaViewer.svelte';
+	import type { FeedPost, LatestPostMedia } from '$lib/types/community';
 
 	let {
 		post,
@@ -14,70 +15,72 @@
 		oncomment?: () => void;
 	} = $props();
 
-	const segments = $derived(linkify(post.body));
+	// A post has up to 4 items, photos and videos in any mix, shown in one grid in the order
+	// they were attached. A video tile looks like a photo with a play icon; clicking any tile
+	// opens the media viewer at that item.
+	const MAX_TILES = 4;
+	const tiles = $derived(post.media.slice(0, MAX_TILES));
 
-	// A post has up to 4 photos, or exactly one video on its own.
-	const photos = $derived(post.media.filter((item) => item.kind === 'image'));
-	const video = $derived(post.media.find((item) => item.kind === 'video') ?? null);
+	// null while the viewer is closed
+	let viewerStartIndex = $state<number | null>(null);
 
-	function timeAgo(date: Date): string {
-		const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
-		if (seconds < 60) return 'Just now';
-		const minutes = Math.floor(seconds / 60);
-		if (minutes < 60) return `${minutes}m`;
-		const hours = Math.floor(minutes / 60);
-		if (hours < 24) return `${hours}h`;
-		const days = Math.floor(hours / 24);
-		if (days < 7) return `${days}d`;
-		return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+	function openViewer(index: number) {
+		viewerStartIndex = index;
+	}
+
+	function closeViewer() {
+		viewerStartIndex = null;
+	}
+
+	function tileLabel(item: LatestPostMedia, index: number, total: number): string {
+		let what = 'photo';
+		if (item.kind === 'video') {
+			what = 'video';
+		}
+		if (total === 1) {
+			return `Open ${what}`;
+		}
+		return `Open ${what} ${index + 1} of ${total}`;
+	}
+
+	// "#t=0.1" makes browsers draw a frame from the start of the video instead of a blank box,
+	// without loading the whole file.
+	function videoTileSource(url: string): string {
+		return `${url}#t=0.1`;
 	}
 </script>
 
 <Card>
 	<article class="post">
-		<header class="post-head">
-			{#if post.author.slug}
-				<a class="author" href="/t/{post.author.slug}">
-					<Avatar name={post.author.name} size={44} />
-				</a>
-			{:else}
-				<Avatar name={post.author.name} size={44} />
-			{/if}
-			<div class="author-text">
-				{#if post.author.slug}
-					<a class="author-name" href="/t/{post.author.slug}">{post.author.name}</a>
-				{:else}
-					<span class="author-name">{post.author.name}</span>
-				{/if}
-				{#if post.author.headline}
-					<div class="headline">{post.author.headline}</div>
-				{/if}
-				<div class="time">
-					<time datetime={post.createdAt.toISOString()}>{timeAgo(post.createdAt)}</time>
-					{#if post.edited}· edited{/if}
-				</div>
-			</div>
-		</header>
+		<PostHeader {post} />
 
 		{#if post.body}
-			<p class="body">
-				{#each segments as seg, i (i)}
-					{#if seg.kind === 'link'}
-						<a href={seg.href} target="_blank" rel="noopener noreferrer nofollow">{seg.text}</a>
-					{:else}
-						{seg.text}
-					{/if}
-				{/each}
-			</p>
+			<PostText text={post.body} />
 		{/if}
 
-		{#if video}
-			<!-- svelte-ignore a11y_media_has_caption -->
-			<video class="video" src={video.url} controls preload="metadata" playsinline></video>
-		{:else if photos.length > 0}
-			<div class="images count-{Math.min(photos.length, 4)}">
-				{#each photos.slice(0, 4) as photo, i (i)}
-					<img src={photo.url} alt="" loading="lazy" />
+		{#if tiles.length > 0}
+			<div class="media count-{tiles.length}">
+				{#each tiles as item, i (i)}
+					<button
+						type="button"
+						class="tile"
+						onclick={() => openViewer(i)}
+						aria-label={tileLabel(item, i, tiles.length)}
+					>
+						{#if item.kind === 'video'}
+							<video
+								src={videoTileSource(item.url)}
+								muted
+								playsinline
+								preload="metadata"
+								tabindex="-1"
+								aria-hidden="true"
+							></video>
+							<span class="play-icon" aria-hidden="true">▶</span>
+						{:else}
+							<img src={item.url} alt="" loading="lazy" />
+						{/if}
+					</button>
 				{/each}
 			</div>
 		{/if}
@@ -112,6 +115,10 @@
 	</article>
 </Card>
 
+{#if viewerStartIndex !== null}
+	<MediaViewer {post} startIndex={viewerStartIndex} onclose={closeViewer} {onlike} />
+{/if}
+
 <style>
 	.post {
 		display: flex;
@@ -119,62 +126,7 @@
 		gap: 12px;
 	}
 
-	.post-head {
-		display: flex;
-		gap: 12px;
-		align-items: flex-start;
-	}
-
-	.author {
-		display: flex;
-		border-radius: var(--radius-pill);
-	}
-
-	.author-text {
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 1px;
-	}
-
-	.author-name {
-		font-weight: 700;
-		color: var(--text-primary);
-		text-decoration: none;
-	}
-
-	a.author-name:hover {
-		text-decoration: underline;
-	}
-
-	.headline {
-		font-size: 12px;
-		color: var(--text-secondary);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.time {
-		font-size: 12px;
-		color: var(--text-muted);
-	}
-
-	.body {
-		margin: 0;
-		font-size: 15px;
-		line-height: var(--lh-relaxed);
-		color: var(--text-primary);
-		white-space: pre-line;
-		overflow-wrap: anywhere;
-	}
-
-	.body a {
-		color: var(--text-link);
-		font-weight: 600;
-	}
-
-	.images {
+	.media {
 		display: grid;
 		gap: 4px;
 		border-radius: var(--radius-md);
@@ -182,53 +134,87 @@
 		margin: 0 -4px;
 	}
 
-	/* We don't store photo dimensions, so every photo is cropped to fill its cell. */
-	.images img {
+	.tile {
+		position: relative;
+		display: block;
+		width: 100%;
+		height: 100%;
+		padding: 0;
+		border: none;
+		background: var(--surface-sunken);
+		cursor: zoom-in;
+	}
+
+	.tile:focus-visible {
+		outline: none;
+		box-shadow: inset var(--shadow-focus);
+	}
+
+	/* We don't store photo or video dimensions, so every tile is cropped to fill its cell. */
+	.tile img,
+	.tile video {
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
 		display: block;
-		background: var(--surface-sunken);
+		pointer-events: none;
 	}
 
-	.images.count-1 img {
+	.play-icon {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		transform: translate(-50%, -50%);
+		width: 56px;
+		height: 56px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding-left: 4px;
+		box-sizing: border-box;
+		border-radius: var(--radius-pill);
+		background: rgba(0, 0, 0, 0.55);
+		color: #fff;
+		font-size: 22px;
+	}
+
+	.media.count-1 .tile img,
+	.media.count-1 .tile video {
 		max-height: 480px;
 	}
 
-	.images.count-2 {
+	/* a lone video has no frame size until its first frame loads; this keeps the tile from
+	   collapsing in the meantime */
+	.media.count-1 .tile video {
+		min-height: 240px;
+		background: #000;
+	}
+
+	.media.count-2 {
 		grid-template-columns: 1fr 1fr;
 	}
 
-	.images.count-2 > *,
-	.images.count-4 > * {
+	.media.count-2 > *,
+	.media.count-4 > * {
 		aspect-ratio: 1 / 1;
 	}
 
-	.images.count-3 {
+	.media.count-3 {
 		grid-template-columns: 2fr 1fr;
 		grid-template-rows: 1fr 1fr;
 		aspect-ratio: 3 / 2;
 	}
 
-	.images.count-3 > * {
+	.media.count-3 > * {
 		min-height: 0;
 	}
 
-	.images.count-3 > :first-child {
+	.media.count-3 > :first-child {
 		grid-row: span 2;
 	}
 
-	.images.count-4 {
+	.media.count-4 {
 		grid-template-columns: 1fr 1fr;
-	}
-
-	.video {
-		display: block;
-		width: calc(100% + 8px);
-		max-height: 520px;
-		margin: 0 -4px;
-		border-radius: var(--radius-md);
-		background: #000;
 	}
 
 	.counts {

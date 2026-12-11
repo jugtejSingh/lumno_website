@@ -10,7 +10,9 @@
 		COMMUNITY_VIDEO_TYPES,
 		MAX_MEDIA_BYTES_PER_POST,
 		MAX_MEDIA_PER_POST,
+		isWithinPostMediaSizeLimit,
 		mediaKindForContentType,
+		totalMediaBytes,
 		type CommunityMediaKind
 	} from '$lib/communityMedia';
 	import { createCommunityPost, uploadMediaFile } from '$lib/communityMediaClient';
@@ -47,8 +49,8 @@
 	const tooLong = $derived(body.length > MAX_LENGTH);
 	const anyUploading = $derived(attached.some((item) => item.status === 'uploading'));
 	const anyFailed = $derived(attached.some((item) => item.status === 'failed'));
-	const hasVideo = $derived(attached.some((item) => item.kind === 'video'));
-	const canAttachMore = $derived(!hasVideo && attached.length < MAX_MEDIA_PER_POST);
+	const canAttachMore = $derived(attached.length < MAX_MEDIA_PER_POST);
+	const attachedBytes = $derived(totalMediaBytes(fileSizesOf(attached)));
 	const hasContent = $derived(trimmedLength > 0 || attached.length > 0);
 	const canPost = $derived(hasContent && !tooLong && !anyUploading && !anyFailed && !posting);
 
@@ -68,26 +70,44 @@
 		open = true;
 	}
 
+	// Sizes in MB for messages, e.g. 18.4. One decimal is enough to see what's left.
+	function formatMegabytes(bytes: number): string {
+		const megabytes = bytes / (1024 * 1024);
+		return megabytes.toFixed(1).replace(/\.0$/, '');
+	}
+
+	function fileSizesOf(items: AttachedMedia[]): number[] {
+		const sizes: number[] = [];
+		for (const item of items) {
+			sizes.push(item.file.size);
+		}
+		return sizes;
+	}
+
 	// Why this file can't be added on top of what's already attached, or null if it can.
-	// The server checks all of this again; this is only so people get a clear message early.
+	// Photos and videos can be mixed freely; the post as a whole can be at most 30 MB.
+	// The server checks all of this again; this is only so people get a clear message early,
+	// before anything uploads.
 	function reasonFileCannotBeAdded(file: File, alreadyPicked: AttachedMedia[]): string | null {
 		const kind = mediaKindForContentType(file.type);
 		if (kind === null) {
 			return `${file.name}: only JPEG, PNG or WebP photos and MP4 videos can be shared`;
 		}
-		if (file.size > MAX_MEDIA_BYTES_PER_POST) {
-			return `${file.name}: a photo or video can be at most 30 MB`;
+		if (alreadyPicked.length >= MAX_MEDIA_PER_POST) {
+			return `You can attach up to ${MAX_MEDIA_PER_POST} photos or videos`;
 		}
 
-		const pickedHasVideo = alreadyPicked.some((item) => item.kind === 'video');
-		if (pickedHasVideo) {
-			return 'A video has to be posted on its own, without photos';
+		const maxMegabytes = formatMegabytes(MAX_MEDIA_BYTES_PER_POST);
+		if (file.size > MAX_MEDIA_BYTES_PER_POST) {
+			return `${file.name} is ${formatMegabytes(file.size)} MB. A post can be at most ${maxMegabytes} MB in total.`;
 		}
-		if (kind === 'video' && alreadyPicked.length > 0) {
-			return 'A video has to be posted on its own, without photos';
-		}
-		if (alreadyPicked.length >= MAX_MEDIA_PER_POST) {
-			return `You can attach up to ${MAX_MEDIA_PER_POST} photos`;
+
+		const sizesAlreadyPicked = fileSizesOf(alreadyPicked);
+		const sizesWithThisFile = [...sizesAlreadyPicked, file.size];
+		if (!isWithinPostMediaSizeLimit(sizesWithThisFile)) {
+			const bytesLeft = MAX_MEDIA_BYTES_PER_POST - totalMediaBytes(sizesAlreadyPicked);
+			const megabytesLeft = formatMegabytes(bytesLeft);
+			return `${file.name} is ${formatMegabytes(file.size)} MB, but this post only has ${megabytesLeft} MB left of its ${maxMegabytes} MB.`;
 		}
 		return null;
 	}
@@ -255,6 +275,9 @@
 					</li>
 				{/each}
 			</ul>
+			<div class="size-used">
+				{formatMegabytes(attachedBytes)} MB of {formatMegabytes(MAX_MEDIA_BYTES_PER_POST)} MB used
+			</div>
 		{/if}
 		<div class="reminder">
 			Never include anything that could identify a client: names, initials, places or unusual
@@ -272,7 +295,7 @@
 				class="photo-btn"
 				onclick={openFilePicker}
 				disabled={!canAttachMore || posting}
-				title={canAttachMore ? 'Add photos or a video' : 'No more files can be added to this post'}
+				title={canAttachMore ? 'Add photos or videos' : 'No more files can be added to this post'}
 			>
 				<span aria-hidden="true">📷</span> Photo / video
 			</button>
@@ -470,6 +493,12 @@
 	.error {
 		font-size: 13px;
 		color: var(--danger);
+	}
+
+	.size-used {
+		margin-top: -4px;
+		font-size: 12px;
+		color: var(--text-muted);
 	}
 
 	.photo-btn:disabled {
