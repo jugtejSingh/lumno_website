@@ -113,27 +113,32 @@ grid. Clicking any tile, photo or video, opens a **media viewer** modal:
 
 ### Stage 2: backend
 
+*Updated to match what was built. This follows the Q1 answer: there's no per-file limit
+beyond the post's 30 MB, so there's no separate photo or video limit.*
+
 - `src/lib/communityMedia.ts`:
-  - `MAX_VIDEO_BYTES` changes from 100 MB to 30 MB.
-  - Add `MAX_TOTAL_MEDIA_BYTES_PER_POST = 30 MB`.
-  - Add a pure helper that checks a list of item sizes against the total, so the server and the
-    composer share the same rule.
-  - Update the comments.
+  - `MAX_MEDIA_BYTES_PER_POST = 30 MB`, the whole post's limit.
+  - `MAX_MEDIA_BYTES_PER_FILE`, the same 30 MB, named separately so code about a single file
+    reads as such.
+  - The old `MAX_IMAGE_BYTES`, `MAX_VIDEO_BYTES` and `maxBytesForMediaKind` are gone.
+  - `totalMediaBytes` and `isWithinPostMediaSizeLimit`, shared by the server and the composer.
+  - Added after the review: `formatMegabytes(bytes, 'up' | 'down')` and `mediaKindLabel`.
 - `src/lib/server/communityMedia.ts`:
-  - Delete `isAllowedMediaMix`, and remove the `bad_mix` error.
-  - `verifyUploadedMedia` adds up the S3 sizes and returns a new `too_large_total` error if the
-    total is over 30 MB.
-  - Upload tickets pick up the 30 MB video limit through `maxBytesForMediaKind`.
-- `src/routes/(app)/community/posts/+server.ts`: new error messages. `invalid` becomes "Attach up
-  to 4 photos or videos", and `too_large_total` says "The files on a post can add up to at most
-  30 MB".
-- `src/routes/(app)/community/posts/media/+server.ts`: the `too_large` message becomes "Photos can
-  be up to 10 MB and videos up to 30 MB".
-- `src/lib/server/rateLimit.ts`: update the comment from 100 MB to 30 MB. The 40 uploads per hour
-  stays the same.
-- `src/lib/types/community.ts`: update the "up to 4 photos, or 1 video" comments.
-- `tests/unit/communityMedia.test.ts` (new): tests for the total-size helper, covering under,
-  exactly 30 MB, over, and a mix of photos and videos.
+  - `isAllowedMediaMix` and the `bad_mix` error are deleted.
+  - Upload passes allow up to `MAX_MEDIA_BYTES_PER_FILE`.
+  - `verifyUploadedMedia` adds up the sizes storage reports and returns `too_large_total` if
+    they're over 30 MB. A file with no reported size is refused as `not_uploaded`.
+  - A missing or zero size in the upload request is refused as `bad_size`.
+- The routes' error messages are built from the shared constants with `formatMegabytes`:
+  - `invalid`: "Attach up to 4 photos or videos";
+  - `too_large_total`: "…add up to at most 30 MB";
+  - `too_large`: "A photo or video can be at most 30 MB";
+  - `bad_size`: "This file is empty or its size couldn't be read".
+- `src/lib/server/rateLimit.ts` and `src/lib/types/community.ts`: comments updated.
+- Tests:
+  - `tests/unit/communityMedia.test.ts`: the shared helpers.
+  - `tests/unit/communityMediaServer.test.ts`: the upload check, ownership, and creating a post
+    with storage faked (mixed media, 4 videos, exactly and over 30 MB, missing sizes).
 
 ### Stage 3: frontend
 

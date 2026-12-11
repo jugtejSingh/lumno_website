@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
+	import { mediaKindLabel } from '$lib/communityMedia';
 	import PostHeader from '$lib/components/Community/PostHeader.svelte';
 	import PostText from '$lib/components/Community/PostText.svelte';
 	import type { FeedPost } from '$lib/types/community';
@@ -65,6 +66,8 @@
 
 	let viewerElement = $state<HTMLDivElement | null>(null);
 	let closeButton = $state<HTMLButtonElement | null>(null);
+	let previousButton = $state<HTMLButtonElement | null>(null);
+	let nextButton = $state<HTMLButtonElement | null>(null);
 	let videoElement = $state<HTMLVideoElement | null>(null);
 
 	const itemCount = $derived(post.media.length);
@@ -90,6 +93,24 @@
 
 	function showItem(index: number) {
 		currentIndex = index;
+	}
+
+	// The ‹ › buttons. Reaching the first or last item removes the button that was just pressed,
+	// which would leave keyboard focus nowhere, so focus moves to the other arrow instead.
+	async function showPreviousFromButton() {
+		showPrevious();
+		if (!hasPrevious) {
+			await tick();
+			nextButton?.focus();
+		}
+	}
+
+	async function showNextFromButton() {
+		showNext();
+		if (!hasNext) {
+			await tick();
+			previousButton?.focus();
+		}
 	}
 
 	function rememberShape(index: number, width: number, height: number) {
@@ -302,13 +323,11 @@
 		}
 	}
 
+	// e.g. "Video 2 of 3"
 	function mediaLabel(index: number): string {
-		const item = post.media[index];
-		let what = 'Photo';
-		if (item.kind === 'video') {
-			what = 'Video';
-		}
-		return `${what} ${index + 1} of ${itemCount}`;
+		const word = mediaKindLabel(post.media[index].kind);
+		const capitalizedWord = word.charAt(0).toUpperCase() + word.slice(1);
+		return `${capitalizedWord} ${index + 1} of ${itemCount}`;
 	}
 
 	onMount(() => {
@@ -382,24 +401,25 @@
 
 			{#if failedItems[currentIndex]}
 				<p class="load-error" role="alert">
-					This {currentItem.kind === 'video' ? 'video' : 'photo'} couldn't be loaded. Try closing and
-					reopening the page.
+					This {mediaKindLabel(currentItem.kind)} couldn't be loaded. Try closing and reopening the page.
 				</p>
 			{/if}
 
 			{#if hasPrevious}
 				<button
+					bind:this={previousButton}
 					type="button"
 					class="nav-button previous"
-					onclick={showPrevious}
+					onclick={showPreviousFromButton}
 					aria-label="Previous photo or video">‹</button
 				>
 			{/if}
 			{#if hasNext}
 				<button
+					bind:this={nextButton}
 					type="button"
 					class="nav-button next"
-					onclick={showNext}
+					onclick={showNextFromButton}
 					aria-label="Next photo or video">›</button
 				>
 			{/if}
@@ -573,24 +593,36 @@
 	/* at the top, so they never cover a video's controls along the bottom */
 	.dots {
 		position: absolute;
-		top: 16px;
+		top: 8px;
 		left: 50%;
 		transform: translateX(-50%);
 		display: flex;
-		gap: 6px;
 	}
 
+	/* each dot is a 24px button, big enough to tap on a phone; the 8px dot people see is
+	   drawn inside it */
 	.dot {
-		width: 8px;
-		height: 8px;
+		width: 24px;
+		height: 24px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
 		padding: 0;
 		border: none;
 		border-radius: var(--radius-pill);
-		background: rgba(255, 255, 255, 0.45);
+		background: transparent;
 		cursor: pointer;
 	}
 
-	.dot.current {
+	.dot::before {
+		content: '';
+		width: 8px;
+		height: 8px;
+		border-radius: var(--radius-pill);
+		background: rgba(255, 255, 255, 0.45);
+	}
+
+	.dot.current::before {
 		background: #fff;
 	}
 
@@ -624,6 +656,8 @@
 	.panel {
 		min-height: 0;
 		overflow-y: auto;
+		/* scrolling past the end of the text doesn't carry on into the feed behind */
+		overscroll-behavior: contain;
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
@@ -710,20 +744,30 @@
 			grid-template-columns: minmax(0, 1fr);
 			grid-template-rows: var(--media-height) auto;
 			width: 100%;
+			/* 100vh first for older iPhones (before iOS 15.4) that don't know dvh */
+			height: 100vh;
 			height: 100dvh;
 			border-radius: 0;
 			overflow-y: auto;
+			/* no bounce through to the page behind when scrolling past the end */
+			overscroll-behavior: contain;
 		}
 
 		.panel {
 			overflow-y: visible;
 		}
 
+		/* solid, because the text panel scrolls underneath it on a phone */
 		.close-button {
 			top: 12px;
 			right: 12px;
 			z-index: 1;
-			background: rgba(0, 0, 0, 0.55);
+			background: #1a1a1a;
+			box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+		}
+
+		.close-button:hover {
+			background: #333;
 		}
 	}
 </style>

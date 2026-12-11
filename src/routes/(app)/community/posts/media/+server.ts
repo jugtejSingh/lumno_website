@@ -7,14 +7,13 @@ import {
 	type MediaUploadRequestError
 } from '$lib/server/communityMedia';
 import { communityMediaUploadRatelimit } from '$lib/server/rateLimit';
-import { MAX_MEDIA_BYTES_PER_POST } from '$lib/communityMedia';
+import { MAX_MEDIA_BYTES_PER_FILE, formatMegabytes } from '$lib/communityMedia';
 import { readJsonObject } from '$lib/server/jsonBody';
-
-const MAX_MEDIA_MEGABYTES_PER_POST = MAX_MEDIA_BYTES_PER_POST / (1024 * 1024);
 
 const UPLOAD_ERROR_MESSAGES: Record<MediaUploadRequestError, string> = {
 	bad_type: 'Only JPEG, PNG or WebP photos and MP4 videos can be shared',
-	too_large: `A photo or video can be at most ${MAX_MEDIA_MEGABYTES_PER_POST} MB`
+	bad_size: "This file is empty or its size couldn't be read",
+	too_large: `A photo or video can be at most ${formatMegabytes(MAX_MEDIA_BYTES_PER_FILE, 'down')}`
 };
 
 // POST /community/posts/media   { "contentType": "image/jpeg", "sizeBytes": 123456 }

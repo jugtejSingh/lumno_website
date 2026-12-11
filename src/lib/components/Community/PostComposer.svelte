@@ -8,8 +8,10 @@
 	import {
 		COMMUNITY_IMAGE_TYPES,
 		COMMUNITY_VIDEO_TYPES,
+		MAX_MEDIA_BYTES_PER_FILE,
 		MAX_MEDIA_BYTES_PER_POST,
 		MAX_MEDIA_PER_POST,
+		formatMegabytes,
 		isWithinPostMediaSizeLimit,
 		mediaKindForContentType,
 		totalMediaBytes,
@@ -70,12 +72,6 @@
 		open = true;
 	}
 
-	// Sizes in MB for messages, e.g. 18.4. One decimal is enough to see what's left.
-	function formatMegabytes(bytes: number): string {
-		const megabytes = bytes / (1024 * 1024);
-		return megabytes.toFixed(1).replace(/\.0$/, '');
-	}
-
 	function fileSizesOf(items: AttachedMedia[]): number[] {
 		const sizes: number[] = [];
 		for (const item of items) {
@@ -86,30 +82,40 @@
 
 	// Why this file can't be added on top of what's already attached, or null if it can.
 	// Photos and videos can be mixed freely; the post as a whole can be at most 30 MB.
+	// The 4-file limit is checked separately in onFilesPicked, so picking too many files gives
+	// one message instead of one per extra file.
 	// The server checks all of this again; this is only so people get a clear message early,
 	// before anything uploads.
+	// File sizes round up and space left rounds down, so a message never says a file fits
+	// when it doesn't (see formatMegabytes).
 	function reasonFileCannotBeAdded(file: File, alreadyPicked: AttachedMedia[]): string | null {
 		const kind = mediaKindForContentType(file.type);
 		if (kind === null) {
 			return `${file.name}: only JPEG, PNG or WebP photos and MP4 videos can be shared`;
 		}
-		if (alreadyPicked.length >= MAX_MEDIA_PER_POST) {
-			return `You can attach up to ${MAX_MEDIA_PER_POST} photos or videos`;
-		}
 
-		const maxMegabytes = formatMegabytes(MAX_MEDIA_BYTES_PER_POST);
-		if (file.size > MAX_MEDIA_BYTES_PER_POST) {
-			return `${file.name} is ${formatMegabytes(file.size)} MB. A post can be at most ${maxMegabytes} MB in total.`;
+		const fileSize = formatMegabytes(file.size, 'up');
+		const postLimit = formatMegabytes(MAX_MEDIA_BYTES_PER_POST, 'down');
+		if (file.size > MAX_MEDIA_BYTES_PER_FILE) {
+			return `${file.name} is ${fileSize}. A post can be at most ${postLimit} in total.`;
 		}
 
 		const sizesAlreadyPicked = fileSizesOf(alreadyPicked);
 		const sizesWithThisFile = [...sizesAlreadyPicked, file.size];
 		if (!isWithinPostMediaSizeLimit(sizesWithThisFile)) {
 			const bytesLeft = MAX_MEDIA_BYTES_PER_POST - totalMediaBytes(sizesAlreadyPicked);
-			const megabytesLeft = formatMegabytes(bytesLeft);
-			return `${file.name} is ${formatMegabytes(file.size)} MB, but this post only has ${megabytesLeft} MB left of its ${maxMegabytes} MB.`;
+			const spaceLeft = formatMegabytes(bytesLeft, 'down');
+			return `${file.name} is ${fileSize}, but this post only has ${spaceLeft} left of its ${postLimit}.`;
 		}
 		return null;
+	}
+
+	function tooManyFilesMessage(leftOutCount: number): string {
+		let filesWord = 'files were';
+		if (leftOutCount === 1) {
+			filesWord = 'file was';
+		}
+		return `You can attach up to ${MAX_MEDIA_PER_POST} photos or videos, so ${leftOutCount} ${filesWord} left out.`;
 	}
 
 	function findAttached(id: number): AttachedMedia | undefined {
@@ -142,7 +148,15 @@
 		// cleared so picking the same file again still fires a change
 		input.value = '';
 
+		// counted rather than shown one by one, so picking 7 files gives one message, not three
+		let leftOutForCount = 0;
+
 		for (const file of pickedFiles) {
+			if (attached.length >= MAX_MEDIA_PER_POST) {
+				leftOutForCount += 1;
+				continue;
+			}
+
 			const reason = reasonFileCannotBeAdded(file, attached);
 			if (reason !== null) {
 				toast.error(reason);
@@ -160,6 +174,10 @@
 				key: null
 			});
 			startUpload(id);
+		}
+
+		if (leftOutForCount > 0) {
+			toast.error(tooManyFilesMessage(leftOutForCount));
 		}
 	}
 
@@ -276,7 +294,10 @@
 				{/each}
 			</ul>
 			<div class="size-used">
-				{formatMegabytes(attachedBytes)} MB of {formatMegabytes(MAX_MEDIA_BYTES_PER_POST)} MB used
+				{formatMegabytes(attachedBytes, 'up')} of {formatMegabytes(
+					MAX_MEDIA_BYTES_PER_POST,
+					'down'
+				)} used
 			</div>
 		{/if}
 		<div class="reminder">

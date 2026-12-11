@@ -3,6 +3,7 @@
 	import PostHeader from '$lib/components/Community/PostHeader.svelte';
 	import PostText from '$lib/components/Community/PostText.svelte';
 	import MediaViewer from '$lib/components/Community/MediaViewer.svelte';
+	import { mediaKindLabel } from '$lib/communityMedia';
 	import type { FeedPost, LatestPostMedia } from '$lib/types/community';
 
 	let {
@@ -33,10 +34,7 @@
 	}
 
 	function tileLabel(item: LatestPostMedia, index: number, total: number): string {
-		let what = 'photo';
-		if (item.kind === 'video') {
-			what = 'video';
-		}
+		const what = mediaKindLabel(item.kind);
 		if (total === 1) {
 			return `Open ${what}`;
 		}

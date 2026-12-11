@@ -82,7 +82,7 @@ table in `0012`; `0013` dropped the width, height and duration columns `0012` fi
 height or duration is needed. The S3 key is a UUID made by the server, so no user file name or
 extension is ever kept, and S3 holds the content type checked at upload.
 
-**Unique:** `(post_id, position)`.
+**Unique:** `(post_id, position)`, and `s3_key` (a file can only be on one post).
 
 **Rules the server enforces** (the DB can't express them simply):
 

@@ -77,6 +77,11 @@ carry over). Done in the viewer polish; see `docs/mixed_media_viewer_polish_plan
 
 ## C. Should fix (small)
 
+**Status: all done.** S3-6 (focus moves to the other arrow), S3-8 (24px dot tap areas), S3-9
+(`100vh` fallback), S3-10 (overscroll contained, solid ✕ on phones), S3-11 (rounding), S3-14
+(one "too many files" message), S2-3, S2-4 (`bad_size`), S2-5 + S3-18 (shared `formatMegabytes`
+and `mediaKindLabel`), the `MAX_MEDIA_BYTES_PER_FILE` rename, S2-6 (tests), S1-8 and S2-7 (docs).
+
 | # | Where | Problem | Verdict |
 |---|---|---|---|
 | **S3-6** | `MediaViewer.svelte` | Pressing "Tap for sound", or "Next" on the second-to-last item, removes the button that had focus. Focus falls to the page, so keyboard users lose their place. Fix: move focus to the video or the remaining button. | Confirmed |
@@ -337,3 +342,108 @@ to a wide photo), G4 (browser zoom near 760 px), G8 (dragging the window edge), 
 grow-from-nothing animation on open), G11 (keyboard unmuting in each browser), phone
 landscape (over 760 px wide, so it uses the desktop layout at about 318 px tall), and on iOS
 whether the built-in speaker button unmutes without pausing.
+
+## H. Group C fixes review
+
+Review of the uncommitted group C changes (code, the new `tests/unit/communityMediaServer.test.ts`
+and the doc edits), done by reading the diff and running `vitest` (32 tests pass), `eslint` (clean
+on the changed files) and `svelte-check` (0 errors; the 8 warnings are all in unrelated files).
+Nothing has been fixed. The changes are small and mostly correct. The one real gap is S3-6: the
+arrow keys still remove the focused ‹ › button. The rest are wording quirks from
+`formatMegabytes`, one S3-11 example that's still there by design, test names that claim more
+than they check, and one stale line in the plan.
+
+1. **Medium: arrow keys still lose focus (S3-6 only half fixed).**
+   `src/lib/components/Community/MediaViewer.svelte:273-279` (`handleKeydown`). Only clicks go
+   through `showNextFromButton` and `showPreviousFromButton`. If a keyboard user has Tab'd to ›
+   and presses ArrowRight on the second-to-last item, `handleKeydown` calls plain `showNext()`.
+   The focused button is removed and focus drops to `<body>`. The same happens with ArrowLeft on
+   ‹ at item 2. `isTypingOrSeeking` doesn't skip buttons, so this path is reachable. This is
+   exactly the S3-6 symptom, and the Status line in section C says S3-6 is done.
+
+2. **Low: two "under 1 MB" in one message.** `src/lib/communityMedia.ts:51-53`, used at
+   `PostComposer.svelte` in `reasonFileCannotBeAdded`. When a small file doesn't fit the small
+   space left, both sides say "under 1 MB", e.g. "photo.jpg is under 1 MB, but this post only has
+   under 1 MB left of its 30 MB." That reads like it should fit. Outside the under-1-MB band the
+   rounding works: whenever the file is bigger than the space left, its rounded-up size is always
+   shown as larger than the rounded-down space.
+
+3. **Low: one S3-11 example is still there.** `PostComposer.svelte:296-300` (size-used line).
+   S3-11 listed "29.96 MB shows '30 MB of 30 MB used' though a little is free". Rounding "used" up
+   keeps that, and widens it: anything over 29.9 MB shows "30 MB of 30 MB used", yet a small file
+   can still be added. This is the fix the review suggested, and the comment at
+   `communityMedia.ts:48` accepts it, so it's a decision more than a bug. Still, section C's
+   "all done" covers an example that hasn't changed.
+
+4. **Low: odd output for zero, negative and NaN.** `src/lib/communityMedia.ts:50-67`.
+   `formatMegabytes(-524288, 'down')` gives "-0.5 MB", `NaN` gives "NaN MB", and 0 gives "0 MB",
+   while 1 byte gives "under 1 MB". None of these can happen today: `bytesLeft` can't go negative,
+   because every added file is checked against the total, and `File.size` is never NaN. But
+   nothing guards the function, and no test covers it.
+
+5. **Low: the composer lets an empty (0-byte) file through.** `PostComposer.svelte`
+   `reasonFileCannotBeAdded`. A 0-byte file passes the client check and starts uploading. It then
+   fails with the server's new `bad_size` message, "This file is empty or its size couldn't be
+   read". That toast has no file name, unlike every other composer message. While it's attached,
+   the size line reads "0 MB of 30 MB used". The API contract is fine: the client shows the
+   server's message text and never matches on the error code, so the new `bad_size` code doesn't
+   break anything.
+
+6. **Low: a test name claims something it doesn't check.**
+   `tests/unit/communityMediaServer.test.ts:167`, "refuses another therapist's upload before
+   asking storage". `headObject` is a plain function, not a `vi.fn()` spy, so the test can't tell
+   whether storage was asked. It only checks the `bad_key` result. That part is a real check:
+   the file is stored with a valid type, so the test would fail if the ownership check were
+   removed.
+
+7. **Low: the plan's summary table still says 10 MB per photo.** `docs/mixed_media_posts_plan.md:29`
+   "Size per photo | 10 MB | 10 MB (unchanged, see Q1)" is still there. Line 30 also implies a
+   video-only limit. The Stage 2 text now says there's no separate photo limit, so the plan
+   contradicts itself. S2-7 only named the Stage 2 section, but this is the same stale fact.
+
+8. **Info: a code comment leaves cases out.** `src/lib/server/communityMedia.ts:31` says
+   `bad_size` is for "missing, not a number, or 0". It also covers negative numbers, `NaN` and
+   `Infinity`, which are numbers in JS.
+
+9. **Info: when too many files are picked, a wrong-type file counts as "left out".**
+   `PostComposer.svelte:155`. Once 4 files are attached, every later file in the same pick is
+   counted as "left out", even a PDF that would otherwise get the type error. The message is still
+   true, and the server checks the type anyway. Mentioned only because the order of the checks
+   changed.
+
+10. **Info: naming and style.** `leftOutForCount` (`PostComposer.svelte:152`) is an unclear name;
+    `filesLeftOutCount` or `tooManyFilesCount` would read better. `MediaViewer.svelte:329` does the
+    capitalisation inline (`word.charAt(0).toUpperCase() + word.slice(1)`), which the style rules
+    would put in a small named helper.
+
+**Checked, no issues:**
+
+- **Rounding.** For any whole number of bytes, `bytes / 2^20 * 10` is exact in floating point
+  (`10 × bytes` is far below 2^53), so `ceil` and `floor` never misround. `30 * MB` gives exactly
+  "30 MB" both ways.
+- **Focus after clicking ‹ ›.** `tick()` flushes effects, and Svelte's `bind:this` sets the ref in
+  an effect, so a newly mounted ‹ (2-item post, index 0 → 1) is bound before `.focus()`. The old
+  button's ref is nulled in teardown, and `?.` covers the viewer closing during the `await`.
+- **Dots.** With at most 4 dots the row is 96px, so there's no overlap with the phone ✕, even on
+  320px media. The visible dot's centre stays at 20px from the top (8 + 12, same as 16 + 4 before).
+  `::before` works in a flex button, and `.current::before` overrides it correctly. The
+  focus ring now circles the whole 24px tap area, which is reasonable.
+- **Phone CSS.** The `100vh` then `100dvh` fallback matches `Dialog.svelte`.
+  `overscroll-behavior: contain` is on both the desktop `.panel` and the phone `.viewer`. The phone
+  `.close-button:hover` override sits inside the media query, so it doesn't affect desktop.
+- **Server.** The `sizeBytes <= 0` check in `verifyUploadedMedia` matches `headObject`'s
+  `ContentLength ?? 0` and the presigned POST's `content-length-range` minimum of 1. The new
+  `bad_size` code is mapped in `UPLOAD_ERROR_MESSAGES`, and the `Record` type makes that complete.
+- **Removed names and shared helpers.** No references are left to `MAX_MEDIA_MEGABYTES_PER_POST`,
+  the composer's old local `formatMegabytes`, `MAX_IMAGE_BYTES`, `MAX_VIDEO_BYTES` or
+  `maxBytesForMediaKind`. The route messages still read "…at most 30 MB".
+- **Tests.**
+  - The `vi.mock` is hoisted, and the factory only reads `fakeStoredFiles` when called, so there's
+    no temporal-dead-zone problem.
+  - The dynamic `await import` happens after the mock is registered. The tests would fail with
+    an env or S3 error if the real storage module loaded.
+  - The Map is cleared in `beforeEach`.
+  - Every assertion can fail. For example, the 0-size test fails without the new check, and the
+    "+1 byte" tests fail on an off-by-one.
+- **Docs.** The S1-8 line matches `community.schema.ts:176` (`s3_key ... unique()`). The
+  `rateLimit.ts` and `types/community.ts` comments match the plan's claims. `queue.md` is updated.

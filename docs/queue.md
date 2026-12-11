@@ -6,16 +6,12 @@
       Plan: `docs/mixed_media_posts_plan.md` (revision 2), approved
   - [x] Stage 1: database (drop the one-video-per-post index) — committed
   - [x] Stage 2: backend — committed (review findings moved to "Up next")
-  - [ ] Stage 3: frontend (composer, video tiles, MediaViewer modal) — code done, waiting for
-        your review
-  - [ ] Combined Stage 1 + 2 + 3 review: `docs/mixed_media_combined_review.md`. Waiting for
-        you to pick which items to fix
-        (A tested in Chrome: S3-2 and S3-3 reproduced, S3-1 not)
-  - [ ] Viewer polish: media area takes the media's shape (min/max size), small icon-only
-        sound button, sound doesn't carry over, fixes A2 + A3. Plan:
-        `docs/mixed_media_viewer_polish_plan.md`, code done, checked in Chrome; review in section G of
-        `docs/mixed_media_combined_review.md`. G1, G2, G5, G6, G7, G10 and G13 fixed; the rest are
-        left as they are
+  - [x] Stage 3: frontend (composer, video tiles, MediaViewer modal), committed
+  - [x] Viewer polish (media-shaped area, built-in speaker button, A2/A3, G fixes), committed
+        (`b560796`). Plan: `docs/mixed_media_viewer_polish_plan.md`
+  - [ ] Group C fixes from `docs/mixed_media_combined_review.md` (all of them, including tests
+        and docs) — code done; review in section H of
+        `docs/mixed_media_combined_review.md`, waiting for you to pick items
 
 ## Up next
 

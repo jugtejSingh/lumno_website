@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { headObject, presignedPost } from '$lib/server/storage';
 import {
-	MAX_MEDIA_BYTES_PER_POST,
+	MAX_MEDIA_BYTES_PER_FILE,
 	MAX_MEDIA_PER_POST,
 	isWithinPostMediaSizeLimit,
 	mediaKindForContentType,
@@ -27,11 +27,14 @@ export type VerifiedMedia = {
 	kind: CommunityMediaKind;
 };
 
-export type MediaUploadRequestError = 'bad_type' | 'too_large';
+// bad_type:  not an allowed photo or video type
+// bad_size:  the size is missing, not a number, or 0 (an empty file)
+// too_large: bigger than MAX_MEDIA_BYTES_PER_FILE
+export type MediaUploadRequestError = 'bad_type' | 'bad_size' | 'too_large';
 
 // invalid:         not a list of keys, duplicates, or more than MAX_MEDIA_PER_POST
 // bad_key:         a key that isn't one of this therapist's own upload keys
-// not_uploaded:    S3 has no such file, or it isn't an allowed type
+// not_uploaded:    S3 has no such file, it isn't an allowed type, or S3 didn't report a size
 // too_large_total: the files together are bigger than MAX_MEDIA_BYTES_PER_POST
 export type MediaVerifyError = 'invalid' | 'bad_key' | 'not_uploaded' | 'too_large_total';
 
@@ -51,7 +54,8 @@ export function isMediaKeyOwnedBy(therapistId: string, key: string): boolean {
 }
 
 // Step 1, before rate limiting: is this a file we'd accept at all? A single file can be as big
-// as a whole post's allowance; the total across the post's files is checked in step 3.
+// as a whole post's allowance (MAX_MEDIA_BYTES_PER_FILE); the total across the post's files is
+// checked in step 3.
 export function checkMediaUploadRequest(
 	contentType: unknown,
 	sizeBytes: unknown
@@ -66,22 +70,22 @@ export function checkMediaUploadRequest(
 
 	const isValidSize = typeof sizeBytes === 'number' && Number.isFinite(sizeBytes) && sizeBytes > 0;
 	if (!isValidSize) {
-		return { error: 'too_large' };
+		return { error: 'bad_size' };
 	}
-	if (sizeBytes > MAX_MEDIA_BYTES_PER_POST) {
+	if (sizeBytes > MAX_MEDIA_BYTES_PER_FILE) {
 		return { error: 'too_large' };
 	}
 	return { contentType };
 }
 
 // Step 1, after rate limiting: a fresh key under this therapist's prefix, and a presigned POST
-// that S3 only honours for that exact key, that content type and up to a post's size allowance.
+// that S3 only honours for that exact key, that content type and up to the per-file limit.
 export async function createMediaUploadTicket(
 	therapistId: string,
 	contentType: string
 ): Promise<MediaUploadTicket> {
 	const key = mediaKeyPrefix(therapistId) + randomUUID();
-	const post = await presignedPost(key, contentType, MAX_MEDIA_BYTES_PER_POST);
+	const post = await presignedPost(key, contentType, MAX_MEDIA_BYTES_PER_FILE);
 	return { key, url: post.url, fields: post.fields };
 }
 
@@ -138,6 +142,11 @@ export async function verifyUploadedMedia(
 		}
 		const kind = mediaKindForContentType(object.contentType);
 		if (kind === null) {
+			return { error: 'not_uploaded' };
+		}
+		// A real upload is never empty (the upload pass needs at least 1 byte), so 0 means S3
+		// didn't report a size. Refused rather than counted as free towards the post's total.
+		if (object.sizeBytes <= 0) {
 			return { error: 'not_uploaded' };
 		}
 		media.push({ key, kind });
