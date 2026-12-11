@@ -12,6 +12,16 @@
   - [ ] Group C fixes from `docs/mixed_media_combined_review.md` (all of them, including tests
         and docs) — code done; review in section H of
         `docs/mixed_media_combined_review.md`, waiting for you to pick items
+  - [ ] Fix H1 (arrow keys lose focus on ‹ ›). Plan: `docs/mixed_media_h1_focus_fix_plan.md`,
+        waiting for your approval
+
+- [ ] Community post likes: like / unlike saved to the database. You can't like your own post;
+      there, the button opens an owner-only "who liked this" modal.
+      Plan: `docs/community_post_likes_plan.md` (revision 3), questions answered, waiting for
+      your approval to start the backend
+  - [x] Stage 1: database (skipped, no change needed)
+  - [ ] Stage 2: backend (like/unlike endpoints, owner-only likes list, real counts in the feed)
+  - [ ] Stage 3: frontend (wire the Like button, likes modal, remove "not saved yet" note)
 
 ## Up next
 
