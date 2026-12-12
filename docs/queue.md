@@ -15,13 +15,17 @@
   - [ ] Fix H1 (arrow keys lose focus on ‹ ›). Plan: `docs/mixed_media_h1_focus_fix_plan.md`,
         waiting for your approval
 
-- [ ] Community post likes: like / unlike saved to the database. You can't like your own post;
-      there, the button opens an owner-only "who liked this" modal.
-      Plan: `docs/community_post_likes_plan.md` (revision 3), questions answered, waiting for
-      your approval to start the backend
-  - [x] Stage 1: database (skipped, no change needed)
-  - [ ] Stage 2: backend (like/unlike endpoints, owner-only likes list, real counts in the feed)
-  - [ ] Stage 3: frontend (wire the Like button, likes modal, remove "not saved yet" note)
+- [ ] Community post likes, built as 4 tiny flows, one at a time.
+      Plan: `docs/community_post_likes_plan.md` (revision 4)
+  - [ ] Flow 1: like and unlike
+    - [x] Database: skipped (no change needed)
+    - [ ] Backend: written (cut back from the bigger version); review done, waiting for you to pick items:
+          `docs/community_post_likes_backend_review.md`; integration tests not run yet
+          (local test DB unreachable)
+    - [ ] Frontend: the Like button saves likes
+  - [ ] Flow 2: like count
+  - [ ] Flow 3: the heart remembers you liked it after a reload
+  - [ ] Flow 4: "who liked this" modal for the post's owner
 
 ## Up next
 
@@ -45,3 +49,4 @@
 
 - [x] Rewrite global `~/.claude/CLAUDE.md` with the new workflow (plan: `docs/claude_md_workflow_plan.md`)
 - [x] Block `.env` reads in `~/.claude/settings.json`
+- [x] Global `~/.claude/CLAUDE.md`: added "One tiny flow at a time"

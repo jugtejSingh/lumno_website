@@ -57,6 +57,14 @@ export const communityPostRatelimit = new Ratelimit({
 	prefix: 'ratelimit:community-post'
 });
 
+// Community post likes and unlikes together, keyed by therapist id. Far more than a person
+// clicks; stops a script flipping likes over and over.
+export const communityLikeRatelimit = new Ratelimit({
+	redis,
+	limiter: Ratelimit.slidingWindow(15, '60 s'),
+	prefix: 'ratelimit:community-like'
+});
+
 // Community photo/video upload slots, keyed by therapist id. Each slot lets the browser put a
 // file of up to 30 MB in the bucket, so this caps how much one account can upload without posting.
 export const communityMediaUploadRatelimit = new Ratelimit({
