@@ -30,12 +30,13 @@
 - [ ] Clients registering as practitioners by mistake, then getting stuck on their invite.
       Brainstorm and plan: `docs/client_registers_as_therapist_plan.md`. Flows in order:
       E1, R1, R2, P1+R4+P2, P3, P4, R3
-  - [ ] Flow 1 (E1): every email is lowercase, so invites match accounts (the capital-letter bug).
-        Planned in section 5, approved (no migration, yes to autocapitalize)
+  - [x] Flow 1 (E1): every email is lowercase, so invites match accounts (the capital-letter bug).
+        Done. Prod check, review item 2 and integration tests dropped for now (your call)
     - [x] Database: skipped (no migration, by your choice)
-    - [ ] Backend: written; review done (section 7 of the plan), waiting for you to pick items;
-          integration tests not run yet (local test DB unreachable)
-    - [ ] Frontend: `autocapitalize="off"` on the "Add client" email box
+    - [x] Backend: committed (`277392e`)
+    - [x] Frontend: `autocapitalize="off"` + `autocorrect="off"` on the "Add client" email box;
+          written, review done (no bugs, 3 nits in section 7 of the plan), waiting for your commit
+  - [ ] Flow 2 (R1): an unverified same-email account can accept the invite (next)
 
 ## Up next
 

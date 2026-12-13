@@ -306,6 +306,11 @@ and the quickest win.
 
 ## 5. Flow 1 in detail (E1): every email is lowercase
 
+**Status: done (13 Dec 2026).** Backend committed in `277392e`; frontend written (waiting for
+your commit). By your choice, these were dropped for now: the prod mixed-case login check
+(review item 1), the `therapistUpgrade.ts` recipient fix (review item 2), and running the
+integration tests.
+
 Goal: one rule everywhere. **An email is saved and compared in lowercase.** Better-auth already
 does this for login emails, so the work is making our own code (client emails, and our own
 lookups) follow the same rule.
@@ -354,6 +359,9 @@ Tests (in `tests/integration/inviteActions.test.ts` and the client tests):
 ### Stage 3: frontend
 
 `autocapitalize="off"` (and `autocorrect="off"`) on the email box in the "Add client" form.
+
+Done: `Input.svelte` got two optional props, `autocapitalize` and `autocorrect`, passed onto
+the `<input>`. `ClientForm.svelte` sets both to `"off"` on its email box. No other form changes.
 
 ### Risks
 
@@ -462,3 +470,24 @@ don't polish code that R1 or R2 is about to rewrite.
 
 8. The "Add client" action doesn't check the email's format on the server, only that it isn't
    empty (`(app)/clients/+page.server.ts:39-41`). Not new. Put in the queue as its own item.
+
+### E1 frontend review (13 Dec 2026)
+
+Reviewed: `src/lib/components/utils/Input.svelte` and `src/lib/components/Clients/ClientForm.svelte`.
+Nothing has been changed from it.
+
+**Verdict:** no bugs. Leaving the new props out renders no attribute, so every other `Input` is
+unchanged. The `'off' | 'on'` types match Svelte's own input types. The other `ClientForm` user
+(`(app)/clients/[clientId]/+page.svelte:160`) passes `showEmail={false}`, so it isn't affected.
+Accessibility is unchanged.
+
+**Nits (none is a bug, and no later flow covers them)**
+
+1. `autocorrect` only works in Safari, and Android keyboards may ignore `autocapitalize` on a
+   `type="email"` box. Harmless: the backend's `normalizeEmail` fixes the email anyway, so this
+   only makes the box look right on a phone.
+2. Other email boxes don't have the props: `login/+page.svelte:98`, `Login/LoginForm.svelte:22`,
+   `Calendar/DiscoveryCallDialog.svelte:114`, `utils/FeedbackDialog.svelte:66`. Out of E1's scope;
+   better-auth already lowercases login emails. Could be added later for consistency.
+3. `spellcheck="false"` and `autocomplete="off"` (so the browser doesn't fill in the
+   practitioner's own email) could join these props later. Not needed for E1.

@@ -12,7 +12,9 @@
 		onkeydown,
 		oninput,
 		error,
-		list
+		list,
+		autocapitalize,
+		autocorrect
 	}: {
 		label?: string;
 		// explanation behind an "i" button next to the label
@@ -26,6 +28,10 @@
 		error?: string;
 		// id of a <datalist> offering suggestions
 		list?: string;
+		// 'off' stops phones capitalising the first letter, e.g. of an email address
+		autocapitalize?: 'off' | 'on';
+		// 'off' stops phones "correcting" what was typed, e.g. an email address
+		autocorrect?: 'off' | 'on';
 	} = $props();
 </script>
 
@@ -40,6 +46,8 @@
 		{name}
 		{placeholder}
 		{list}
+		{autocapitalize}
+		{autocorrect}
 		aria-invalid={Boolean(error)}
 		bind:value
 		{onkeydown}

@@ -35,6 +35,8 @@
 			name="email"
 			type="email"
 			placeholder="jordan@example.com"
+			autocapitalize="off"
+			autocorrect="off"
 			bind:value={email}
 			error={errors.email}
 		/>
