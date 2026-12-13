@@ -29,6 +29,12 @@
 
 ## Up next
 
+- [ ] Clients registering as practitioners by mistake, then getting stuck on their invite.
+      Brainstorm and plan: `docs/client_registers_as_therapist_plan.md`, waiting for your answers
+      to its questions and your approval
+  - [ ] Flow 1 (E1): every email is lowercase, so invites match accounts (the capital-letter bug).
+        Planned in section 5, waiting for your answers and approval
+
 - [ ] Mixed media follow-up: copy uploads to a locked final location when a post is created
       (Stage 2 review finding 1), after Stage 3. See section 6 of `docs/mixed_media_posts_plan.md`
 - [ ] Mixed media follow-up: when a post is refused (over 30 MB, wrong type, missing file, …),
