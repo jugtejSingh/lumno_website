@@ -34,9 +34,13 @@
         Done. Prod check, review item 2 and integration tests dropped for now (your call)
     - [x] Database: skipped (no migration, by your choice)
     - [x] Backend: committed (`277392e`)
-    - [x] Frontend: `autocapitalize="off"` + `autocorrect="off"` on the "Add client" email box;
-          written, review done (no bugs, 3 nits in section 7 of the plan), waiting for your commit
-  - [ ] Flow 2 (R1): an unverified same-email account can accept the invite (next)
+    - [x] Frontend: `autocapitalize="off"` + `autocorrect="off"` on the "Add client" email box,
+          committed (`c038fc6`)
+  - [ ] Flow 2 (R1): an unverified same-email account can accept the invite.
+        Planned in section 5b (revision 2), waiting for your answers and approval
+    - [ ] Database: skipped (no change)
+    - [ ] Backend: the invite password step verifies the email and signs in again
+    - [ ] Frontend: skipped (no change)
 
 ## Up next
 

@@ -372,43 +372,143 @@ the `<input>`. `ClientForm.svelte` sets both to `"off"` on its email box. No oth
 
 ## 5b. Flow 2 in detail (R1): an unverified same-email account can accept the invite
 
-(Planned early, before E1 was added in front. It stays as written.)
+(Revision 2, 13 Dec 2026, rewritten after E1 against the current code. The problem itself is
+explained under **R1** in section 4.)
 
-Database: nothing. Frontend: nothing (the page already shows "Log in as … to accept"). **Backend
-only.**
+### Goal
 
-The full explanation of the problem and the fix is under **R1** in section 4.
+Someone who registered as a practitioner with `sam@gmail.com` and a password, and **never
+verified the email**, can accept a client invite for `sam@gmail.com`. They type their password
+on the invite page and land in `/portal`, linked as the client. Today that sign-in is refused
+with `EMAIL_NOT_VERIFIED`, and they are stuck.
 
-File: `src/routes/invite/[token]/+page.server.ts`, the `password` action, in the
-`existingUser` branch:
+Out of scope for R1: the practitioner profile they also have (R3), a person logged in with a
+different email (R2), and people who forgot their password.
 
-1. Call `signInEmail` as now.
-2. If it throws and the error's code is `EMAIL_NOT_VERIFIED`, set `emailVerified = true` for that
-   user (the invite link was emailed to this address, the same reasoning `linkClientToUser`
-   already uses). Then call `signInEmail` a second time.
-3. Any other error (wrong password and so on) goes through `describeAuthError` exactly as today,
-   with nothing changed in the database.
-4. After that, everything carries on unchanged (`linkClientToUser`, phone, profile, timezone,
-   redirect to `/portal`).
+### Stages
 
-To keep the action readable, I'll pull the parts out into small named helpers:
-- `isEmailNotVerifiedError(error)`, which checks the better-auth error code.
-- `markEmailVerifiedThroughInvite(userId)`, which sets `emailVerified = true`, with a comment
-  explaining why the invite allows it.
-- `signInExistingInvitedUser(...)`, which does the sign-in, verify, sign-in sequence and returns
-  the user id.
+- **Database:** skipped. No schema change; `user.emailVerified` already exists.
+- **Backend:** everything below.
+- **Frontend:** skipped. The page already shows "Log in as … to accept" with a password box, and
+  that's the screen this person sees.
 
-Tests: add cases to `tests/integration/inviteActions.test.ts`: unverified user with the correct
-password → accepted and lands on `/portal`; unverified user with the wrong password → refused and
-**still unverified**.
+### Questions for you
+
+1. **Which option (below)?** I recommend A.
+2. **The stray email.** With option A, the first (refused) sign-in makes better-auth send a
+   "verify your email" email (`sendOnSignIn: true`, at most once per 12 hours). So the person
+   may get one verification email just after accepting the invite. Clicking it only verifies an
+   already-verified email, so it does no harm. Is that OK?
+3. **Protecting against a better-auth upgrade.** Option A is only safe because better-auth checks
+   the password **before** it checks verification. That holds in 1.7.0, but `package.json` has
+   `"better-auth": "^1.6.23"`, so any 1.x release can be installed without anyone choosing it.
+   The invite tests use a **fake** better-auth, so they can't catch a change in that order. Pick
+   one (or both):
+   - **(a) Pin better-auth to exactly `1.7.0`** in `package.json`. Upgrades then happen only on
+     purpose, and the upgrader re-checks `sign-in.mjs`. Changing `package.json` also changes the
+     lock file (`npm install`), which I'd only do with your OK.
+   - **(b) One integration test against the real better-auth:** an unverified user with the
+     wrong password must get `INVALID_EMAIL_OR_PASSWORD`, never `EMAIL_NOT_VERIFIED`. It needs
+     the test database, which you aren't running right now, so it would sit there until you do.
+   - **(c) Neither:** just the comment in the code pointing at `sign-in.mjs`.
+
+   My recommendation: **(a)** now, since it works without the test database.
+
+### Options
+
+**A. Act on better-auth's `EMAIL_NOT_VERIFIED` error (recommended, the original plan).**
+Call `signInEmail`. If it fails with `EMAIL_NOT_VERIFIED`, the password was correct (better-auth
+only gets to that check after the password has passed), so mark the email verified and call
+`signInEmail` again.
+- Pros: we never touch passwords or password hashes ourselves. Small and easy to read. Nothing is
+  written to the database until better-auth has accepted the password.
+- Cons: depends on the order of better-auth's checks (question 3). Sends one stray
+  verification email (question 2). Two sign-in calls instead of one.
+
+**B. Check the password ourselves first.** Load the user's password hash from the `account`
+table, check it with better-auth's own hasher (`(await auth.$context).password.verify`), mark
+the email verified if it's right, then call `signInEmail` once.
+- Pros: no stray email. Doesn't depend on the order of better-auth's checks.
+- Cons: we copy part of better-auth's sign-in into our code, and it has to stay in step with
+  it. 1.7.0 already added a new `issuer` check on the password account that we'd also have to
+  copy. A mistake here is a security bug in sign-in. More code in a sensitive place.
+
+**C. Turn off `requireEmailVerification`.** Rejected: it would let every unverified
+practitioner log in, which is a separate product decision and much wider than this bug.
+
+### Backend changes (option A)
+
+**`src/routes/invite/[token]/+page.server.ts`**, the `password` action:
+
+1. Move the `existingUser` branch into a helper, `signInExistingInvitedUser(email, password,
+   headers)`, which returns the user id:
+   1. Call `auth.api.signInEmail` as now. If it works, return the user id.
+   2. If it fails and `isEmailNotVerifiedError(error)` is true: call
+      `markEmailVerifiedThroughInvite(email)`, then call `signInEmail` a second time and return
+      its user id.
+   3. Any other error is thrown on unchanged, so the action's existing `catch` still runs it
+      through `describeAuthError`. A wrong password changes nothing in the database.
+2. `isEmailNotVerifiedError(error)`: true when the error is better-auth's `APIError` with
+   `body.code === 'EMAIL_NOT_VERIFIED'`.
+3. `markEmailVerifiedThroughInvite(email)`: sets `emailVerified = true` on the user with that
+   (lowercase) email. A comment explains why this is allowed: the invite link was emailed to
+   this address, and better-auth has just accepted the password. It's the same reasoning as
+   `linkClientToUser`, which already marks the email verified, only earlier.
+4. A comment on the second `signInEmail` call says this relies on better-auth checking the
+   password before verification, with the file and line (`sign-in.mjs`, v1.7.0).
+5. **Tidy-ups moved here from the E1 review (item 4):** the "already lowercase" comment above
+   `findUserByInvitedEmail(invite.email)` sits right before a helper that lowercases again. I'll
+   reword the comment and drop repeated `normalizeEmail` calls on the email that
+   `loadValidInvite` has already lowercased (in the `password` action only; R2 tidies the load).
+
+If the second `signInEmail` fails (for example the database blips), the email stays verified.
+That's fine because the password was proven. The person sees the normal error and can retry.
+
+**`package.json`**: only if you pick 3(a). Change `"^1.6.23"` to `"1.7.0"`.
+
+### Tests (`tests/integration/inviteActions.test.ts`, with the fake better-auth)
+
+- Unverified user, correct password: the fake `signInEmail` fails first with
+  `EMAIL_NOT_VERIFIED` and then succeeds → the user is now verified, `signInEmail` was called
+  twice, the client is linked, and the action goes to `/portal`.
+- Unverified user, wrong password: the fake fails with `INVALID_EMAIL_OR_PASSWORD` → the
+  "incorrect" message, `signInEmail` called once, the user is **still unverified**, and the
+  client is **not** linked.
+- Verified user (the existing test "signs an existing user in instead of signing up") still
+  calls `signInEmail` once.
+
+Plus the real-better-auth test, only if you pick 3(b). You aren't running integration tests
+right now, so I'll write these but not run them; `svelte-check` will be run.
+
+### Decisions I'd be making on your behalf
+
+- Helper names as listed above.
+- Marking verified by email rather than by user id (the email is what better-auth just
+  accepted; the lowercase lookup is the same one `findUserByInvitedEmail` uses).
+- No new message for the user: on success they go straight to `/portal`.
+
+### Risks
+
+- **The order of better-auth's checks** (question 3). If a future version checked verification
+  first, a wrong password would mark a stranger's email verified. It would not sign them in,
+  though: the second `signInEmail` still checks the password.
+- **"The invite link proves they own the inbox" is weaker than it sounds.** The practitioner
+  also sees the invite link (to share it by hand when the email fails). So whoever the
+  practitioner hands the link to can mark that email verified, but **only** if they also know
+  the account's password. `linkClientToUser` already relies on this same reasoning today, so R1
+  doesn't add a new hole.
+- One stray verification email (question 2).
+- After R1 they still have a practitioner profile, so logging in from `/login` takes them to
+  `/dashboard`. R3 deals with that.
 
 ## 6. Decisions I'd be making on your behalf, and risks
 
 - **Security (R1):** the email is only marked verified after better-auth has accepted the
   password, which the `EMAIL_NOT_VERIFIED` error proves. A wrong password changes nothing.
 - R1 relies on better-auth checking the password **before** it checks verification. That's true
-  in v1.7.0, but a future upgrade could change the order. The integration test "wrong password →
-  refused and still unverified" would catch that, so it must stay in the test suite.
+  in v1.7.0, but a future upgrade could change the order. The invite tests use a fake
+  better-auth, so they can't catch that. See question 3 in section 5b (pin the version, and/or
+  one test against the real better-auth).
 - An account that registered with Google has no password. Its owner would use "Continue with
   Google" on the invite page, which already works, so R1 doesn't cover it.
 - After R1, this user still has a practitioner profile, so logging in from `/login` goes to
