@@ -4,6 +4,7 @@ import { db } from '$lib/server/db';
 import { therapist, user, verification } from '$lib/server/db/schema';
 import { createTherapistProfile } from '$lib/server/therapistProfile';
 import { sendEmail, wrapEmail } from '$lib/server/email';
+import { normalizeEmail } from '$lib/normalizeEmail';
 
 const UPGRADE_TTL_MS = 24 * 60 * 60 * 1000;
 const IDENTIFIER_PREFIX = 'become-therapist:';
@@ -39,7 +40,10 @@ async function sendUpgradeEmail(email: string, url: string) {
 // Bio/photo/tags/etc. are filled in later via settings; name is the one field
 // worth capturing now since they may have registered as a client with none.
 export async function requestTherapistUpgrade(email: string, name: string, origin: string) {
-	const [existingUser] = await db.select().from(user).where(eq(user.email, email));
+	// better-auth stores login emails in lowercase, so a typed `Sam@gmail.com` must be
+	// lowercased to find the `sam@gmail.com` account
+	const loginEmail = normalizeEmail(email);
+	const [existingUser] = await db.select().from(user).where(eq(user.email, loginEmail));
 	if (!existingUser) return;
 
 	const [existingTherapist] = await db

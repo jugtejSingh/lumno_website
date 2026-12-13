@@ -27,14 +27,20 @@
   - [ ] Flow 3: the heart remembers you liked it after a reload
   - [ ] Flow 4: "who liked this" modal for the post's owner
 
+- [ ] Clients registering as practitioners by mistake, then getting stuck on their invite.
+      Brainstorm and plan: `docs/client_registers_as_therapist_plan.md`. Flows in order:
+      E1, R1, R2, P1+R4+P2, P3, P4, R3
+  - [ ] Flow 1 (E1): every email is lowercase, so invites match accounts (the capital-letter bug).
+        Planned in section 5, approved (no migration, yes to autocapitalize)
+    - [x] Database: skipped (no migration, by your choice)
+    - [ ] Backend: written; review done (section 7 of the plan), waiting for you to pick items;
+          integration tests not run yet (local test DB unreachable)
+    - [ ] Frontend: `autocapitalize="off"` on the "Add client" email box
+
 ## Up next
 
-- [ ] Clients registering as practitioners by mistake, then getting stuck on their invite.
-      Brainstorm and plan: `docs/client_registers_as_therapist_plan.md`, waiting for your answers
-      to its questions and your approval
-  - [ ] Flow 1 (E1): every email is lowercase, so invites match accounts (the capital-letter bug).
-        Planned in section 5, waiting for your answers and approval
-
+- [ ] "Add client" doesn't check the email's format on the server, only that it isn't empty
+      (`src/routes/(app)/clients/+page.server.ts`). Found in the E1 review (item 8)
 - [ ] Mixed media follow-up: copy uploads to a locked final location when a post is created
       (Stage 2 review finding 1), after Stage 3. See section 6 of `docs/mixed_media_posts_plan.md`
 - [ ] Mixed media follow-up: when a post is refused (over 30 MB, wrong type, missing file, …),

@@ -15,6 +15,7 @@ const { db } = await import('$lib/server/db');
 const { client } = await import('$lib/server/db/schema');
 const { load, actions } = await import('../../src/routes/invite/[token]/+page.server');
 const { getPendingPhone } = await import('$lib/server/phoneVerification');
+const { createTherapistProfile } = await import('$lib/server/therapistProfile');
 const { resetDb, mkTherapist, mkClient, mkUser, mkEvent } = await import('./helpers');
 
 const TOKEN = 'invite-token-123';
@@ -63,6 +64,22 @@ async function redirectTarget(promise: unknown): Promise<string> {
 	}
 }
 
+// An invite saved before emails were normalised can still have capitals in it
+async function giveInviteCapitals() {
+	await db.update(client).set({ email: 'Invited@Example.com' }).where(eq(client.id, clientId));
+}
+
+function loadInvite(locals: Record<string, unknown> = {}) {
+	return load(
+		mkEvent({ locals, params: { token: TOKEN }, url: `http://localhost/invite/${TOKEN}` }) as never
+	) as Promise<{
+		hasAccount: boolean;
+		loggedInAsMatch: boolean;
+		loggedInAsOther: boolean;
+		invite: { email: string };
+	}>;
+}
+
 async function clientRow() {
 	const [row] = await db.select().from(client).where(eq(client.id, clientId));
 	return row;
@@ -97,6 +114,48 @@ describe('invite load', () => {
 			needsProfile: boolean;
 		};
 		expect(after.needsProfile).toBe(false);
+	});
+});
+
+describe('invite with capitals in the saved email', () => {
+	it('shows the Join screen to the logged-in owner of the lowercase login', async () => {
+		await giveInviteCapitals();
+		const invited = await mkUser({ email: INVITE_EMAIL });
+		const data = await loadInvite({ user: invited });
+		expect(data.loggedInAsMatch).toBe(true);
+		expect(data.loggedInAsOther).toBe(false);
+		expect(data.invite.email).toBe(INVITE_EMAIL);
+	});
+
+	it('finds the existing account, so it asks to log in instead of creating one', async () => {
+		await giveInviteCapitals();
+		await mkUser({ email: INVITE_EMAIL });
+		const data = await loadInvite();
+		expect(data.hasAccount).toBe(true);
+	});
+
+	it('password action signs the existing account in with the lowercase email and links it', async () => {
+		await giveInviteCapitals();
+		const existing = await mkUser({ email: INVITE_EMAIL });
+		signInEmail.mockResolvedValue({ user: { id: existing.id } });
+
+		expect(
+			await redirectTarget(post('password', { password: 'hunter22hunter', ...validProfile }))
+		).toBe('/portal');
+		expect(signUpEmail).not.toHaveBeenCalled();
+		expect(signInEmail).toHaveBeenCalledWith(
+			expect.objectContaining({ body: { email: INVITE_EMAIL, password: 'hunter22hunter' } })
+		);
+		expect((await clientRow()).userId).toBe(existing.id);
+	});
+
+	it('acceptAsSelf links the logged-in owner of the lowercase login', async () => {
+		await giveInviteCapitals();
+		const invited = await mkUser({ email: INVITE_EMAIL });
+		expect(await redirectTarget(post('acceptAsSelf', validProfile, { user: invited }))).toBe(
+			'/portal'
+		);
+		expect((await clientRow()).userId).toBe(invited.id);
 	});
 });
 
@@ -234,6 +293,16 @@ describe('acceptAsSelf', () => {
 		const row = await clientRow();
 		expect(row.userId).toBe(invited.id);
 		expect(row).toMatchObject(validProfile);
+	});
+
+	it('links a user who is also a practitioner, and sends them to the portal', async () => {
+		const invited = await mkUser({ email: INVITE_EMAIL });
+		await createTherapistProfile(invited.id, { slug: `t-${invited.id.slice(0, 8)}` });
+
+		expect(await redirectTarget(post('acceptAsSelf', validProfile, { user: invited }))).toBe(
+			'/portal'
+		);
+		expect((await clientRow()).userId).toBe(invited.id);
 	});
 
 	it('saves the profile and links when collected here', async () => {

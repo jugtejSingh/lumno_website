@@ -48,6 +48,29 @@ describe('addClient', () => {
 		);
 	});
 
+	it('saves the email in lowercase and sends the invite there', async () => {
+		const res = await addClient(
+			therapistId,
+			newClientInput({ email: '  Sam@Gmail.com ' }),
+			'https://app.test'
+		);
+		expect(res.client!.email).toBe('sam@gmail.com');
+		expect(sendEmail).toHaveBeenCalledWith(
+			'sam@gmail.com',
+			expect.any(String),
+			expect.any(String),
+			expect.any(Object)
+		);
+	});
+
+	it('rejects a duplicate of an old client saved with capitals', async () => {
+		// a row saved before emails were normalised keeps its capitals
+		await mkClient(therapistId, { email: 'Old@Example.com' });
+		expect(
+			await addClient(therapistId, newClientInput({ email: 'old@example.com' }), 'https://app.test')
+		).toEqual({ error: 'duplicate' });
+	});
+
 	it('rejects the therapist inviting their own email', async () => {
 		const t = await mkTherapist();
 		expect(

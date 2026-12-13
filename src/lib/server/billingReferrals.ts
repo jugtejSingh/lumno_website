@@ -4,6 +4,7 @@ import { referral, therapist, user } from '$lib/server/db/schema';
 import { refundPayment } from '$lib/server/razorpay';
 import { getOrCreateSubscription } from '$lib/server/billing';
 import { isUniqueViolation } from '$lib/server/dbErrors';
+import { normalizeEmail } from '$lib/normalizeEmail';
 
 // "You both get a month free" — see docs/referall.md. This module owns the
 // `referral` table: creating a row (already qualified) once the referee's
@@ -11,11 +12,14 @@ import { isUniqueViolation } from '$lib/server/dbErrors';
 // deferred-start credit) on the referrer's side.
 
 export async function findTherapistIdByEmail(email: string): Promise<string | null> {
+	// better-auth stores login emails in lowercase, so a referrer email typed with
+	// capitals must be lowercased to match
+	const loginEmail = normalizeEmail(email);
 	const [row] = await db
 		.select({ id: therapist.id })
 		.from(therapist)
 		.innerJoin(user, eq(therapist.userId, user.id))
-		.where(eq(user.email, email));
+		.where(eq(user.email, loginEmail));
 	return row?.id ?? null;
 }
 

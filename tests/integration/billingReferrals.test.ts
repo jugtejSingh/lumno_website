@@ -35,6 +35,11 @@ describe('findTherapistIdByEmail', () => {
 	it('returns null for an unknown email', async () => {
 		expect(await findTherapistIdByEmail('nobody@example.com')).toBeNull();
 	});
+
+	it('finds the therapist when the email is typed with capitals', async () => {
+		const t = await mkTherapist();
+		expect(await findTherapistIdByEmail(t.user.email.toUpperCase())).toBe(t.id);
+	});
 });
 
 describe('checkReferralEligibility', () => {

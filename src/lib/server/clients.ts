@@ -5,6 +5,7 @@ import { client, therapist, user } from '$lib/server/db/schema';
 import { escapeHtml, sendEmail, wrapEmail } from '$lib/server/email';
 import { usageLimit } from '$lib/server/billing';
 import { logError } from '$lib/server/log';
+import { normalizeEmail } from '$lib/normalizeEmail';
 import type { ClientFieldValues } from '$lib/types/clientFields';
 import type { ClientProfile } from '$lib/clientProfile';
 
@@ -100,6 +101,9 @@ async function withTherapistLock<T>(
 
 export async function addClient(therapistId: string, input: NewClientInput, origin: string) {
 	const inviteToken = randomUUID();
+	// Saved in lowercase so the invite matches the client's login email, which better-auth
+	// always stores in lowercase (see normalizeEmail).
+	const clientEmail = normalizeEmail(input.email);
 
 	const result = await withTherapistLock(therapistId, async (tx, isAtLimit) => {
 		if (await isAtLimit()) {
@@ -111,7 +115,7 @@ export async function addClient(therapistId: string, input: NewClientInput, orig
 			.from(therapist)
 			.innerJoin(user, eq(therapist.userId, user.id))
 			.where(eq(therapist.id, therapistId));
-		if (therapistUser && therapistUser.email.toLowerCase() === input.email.toLowerCase()) {
+		if (therapistUser && normalizeEmail(therapistUser.email) === clientEmail) {
 			return { error: 'self' as const };
 		}
 
@@ -119,7 +123,8 @@ export async function addClient(therapistId: string, input: NewClientInput, orig
 			.select()
 			.from(client)
 			.where(
-				and(eq(client.therapistId, therapistId), eq(sql`lower(${client.email})`, input.email.toLowerCase()))
+				// lower() in SQL too: clients saved before emails were normalised may have capitals
+				and(eq(client.therapistId, therapistId), eq(sql`lower(${client.email})`, clientEmail))
 			);
 		if (existing) {
 			return { error: 'duplicate' as const };
@@ -130,6 +135,7 @@ export async function addClient(therapistId: string, input: NewClientInput, orig
 			.values({
 				therapistId,
 				...input,
+				email: clientEmail,
 				status: 'paused',
 				inviteToken,
 				inviteExpiresAt: new Date(Date.now() + INVITE_TTL_MS)
@@ -146,7 +152,7 @@ export async function addClient(therapistId: string, input: NewClientInput, orig
 	// therapistUser is always found — therapist.userId is a required FK
 	const inviteUrl = buildInviteUrl(origin, inviteToken);
 	const emailSent = await sendInvite(
-		input.email,
+		clientEmail,
 		inviteUrl,
 		result.therapistUser.name,
 		result.therapistUser.email

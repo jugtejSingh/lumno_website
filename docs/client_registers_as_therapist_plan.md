@@ -306,41 +306,27 @@ and the quickest win.
 
 ## 5. Flow 1 in detail (E1): every email is lowercase
 
-Goal: one rule everywhere. **An email is stored and compared in lowercase.** Better-auth already
+Goal: one rule everywhere. **An email is saved and compared in lowercase.** Better-auth already
 does this for login emails, so the work is making our own code (client emails, and our own
 lookups) follow the same rule.
 
-### Questions for you about E1
+Capitals in an email are allowed but carry no meaning in practice (the domain ignores case by
+definition, and Gmail, Outlook etc. ignore it before the @ too). So lowercasing both sides is
+the right comparison.
 
-1. Could you run this read-only check on prod (for example from `lumno_admin` or a SQL console)?
-   It tells us how many invites are affected right now, and whether any login emails are
-   mixed-case (they shouldn't be):
-   ```sql
-   SELECT count(*) FROM client WHERE email <> lower(email);
-   SELECT count(*) FROM "user" WHERE email <> lower(email);
-   ```
-   If the second number isn't 0, tell me before the database stage. Lowercasing login emails
-   could clash with another account and needs its own plan.
-2. Should the "Add client" email box also stop phones capitalising the first letter
-   (`autocapitalize="off"`)? It's a small frontend stage. The backend fix works without it, so it's
-   only for tidiness. My suggestion: yes.
+### Your answers (13 Dec 2026)
 
-### Stage 1: database (a data-only migration, no schema change)
+- **No migration.** Existing mixed-case client emails stay as they are. Every comparison
+  lowercases **both** sides, so old invites still match. Consequence for later flows: any new
+  query that looks up `client.email` (for example P3's "does this email have a pending invite?")
+  must compare `lower(client.email)` in SQL, because old rows may still have capitals.
+- **Yes to `autocapitalize="off"`** on the "Add client" email box (Stage 3).
+- Still open: the read-only prod check that no **login** email has capitals
+  (`SELECT count(*) FROM "user" WHERE email <> lower(email);`). Expected 0. See Risks.
 
-Lowercase the client emails that are already saved, so existing invites start matching:
+### Stage 1: database
 
-```sql
-UPDATE client SET email = lower(email) WHERE email <> lower(email);
-```
-
-- Generated as a **custom** (empty) migration with
-  `npm run db:generate -- --custom --name lowercase_client_emails`, then filled with the line
-  above. It becomes the next file in `drizzle/` (after `0014_…`).
-- **I won't run it.** You run `npm run db:migrate`.
-- It's safe against duplicates: `client.email` has no unique constraint, and `addClient` already
-  refuses a second client of the same practitioner with the same email, ignoring case. So
-  lowercasing can't create two identical rows for one practitioner.
-- Running it twice changes nothing (the `WHERE` skips rows that are already lowercase).
+Skipped. No schema change and no data migration.
 
 ### Stage 2: backend
 
@@ -350,32 +336,31 @@ compared:
 
 | File | Change |
 |---|---|
-| `src/lib/server/clients.ts` (`addClient`) | Save `normalizeEmail(input.email)`. This covers both "Add client" and the intake import, which also goes through `addClient`. The "is this the practitioner's own email?" and duplicate checks use the normalised email too. |
-| `src/routes/invite/[token]/+page.server.ts` | Every comparison and lookup uses `normalizeEmail(...)` on **both** sides: `loggedInAsMatch` / `loggedInAsOther`, the `existingUser` lookup in the load and in the `password` action, and the check in `acceptAsSelf`. It's in both the code and the data, so an invite that somehow kept a capital still works. |
-| `src/routes/(app)/clients/+page.server.ts` | Normalise the typed email before handing it to `addClient` (same rule at the entry point). |
+| `src/lib/server/clients.ts` (`addClient`) | Save and send the invite to `normalizeEmail(input.email)`. This covers both "Add client" and the intake import, which also goes through `addClient`, so the "Add client" page itself doesn't need its own copy of the rule. The "is this the practitioner's own email?" and duplicate checks use the normalised email too (the duplicate check keeps `lower(client.email)` in SQL for old rows). |
+| `src/routes/invite/[token]/+page.server.ts` | Every comparison and lookup uses `normalizeEmail(...)` on **both** sides: `loggedInAsMatch` / `loggedInAsOther`, the `existingUser` lookup in the load and in the `password` action, the email passed to `signInEmail` / `signUpEmail`, and the check in `acceptAsSelf`. This is what makes old mixed-case invites work without a migration. |
 | `src/lib/server/therapistUpgrade.ts` (`requestTherapistUpgrade`) | Look up the user by `normalizeEmail(email)`. Today `Sam@gmail.com` typed into sign-up doesn't find the existing `sam@gmail.com` account, so the "add a practice to your account" email is never sent. |
 | `src/lib/server/billingReferrals.ts` (`findTherapistIdByEmail`) | Look up by `normalizeEmail(email)`. Today a referrer email typed with a capital isn't found. |
 
 Tests (in `tests/integration/inviteActions.test.ts` and the client tests):
-- An invite saved as `Invited@Example.com` with a logged-in `invited@example.com` → the "Join"
-  screen, and `acceptAsSelf` links and goes to `/portal`.
+- An invite saved as `Invited@Example.com` (an old, un-migrated row) with a logged-in
+  `invited@example.com` → the "Join" screen, and `acceptAsSelf` links and goes to `/portal`.
 - The same invite with an existing `invited@example.com` account → "Log in and accept" (not
-  "Create account"), and the `password` action signs in and links.
-- `addClient` with `Sam@Gmail.com` saves `sam@gmail.com`.
-- (Fills a gap found earlier) a user who also has a **therapist** row accepts with `acceptAsSelf`
-  → linked, and lands on `/portal`.
+  "Create account"), and the `password` action signs in with the lowercase email and links.
+- `addClient` with `Sam@Gmail.com` saves `sam@gmail.com` and sends the invite there.
+- A user who also has a **therapist** row accepts with `acceptAsSelf` → linked, and lands on
+  `/portal`.
+- `requestTherapistUpgrade` and `findTherapistIdByEmail` find the account when given capitals.
 
-### Stage 3: frontend (only if you say yes to question 2)
+### Stage 3: frontend
 
 `autocapitalize="off"` (and `autocorrect="off"`) on the email box in the "Add client" form.
 
 ### Risks
 
-- If any **login** email in prod is mixed-case (question 1), lookups on lowercase would miss it.
-  Better-auth has always lowercased, so I expect 0, but the check takes a second.
-- The migration changes stored data. The `WHERE` makes it touch only mixed-case rows, and it's
-  reversible only in the sense that the old capitals are lost. They have no meaning, so nothing
-  depends on them.
+- If any **login** email in prod is mixed-case (the open prod check), lookups on the lowercase
+  email would miss it. Better-auth has always lowercased, so I expect 0.
+- Old client rows keep their capitals, so every future lookup on `client.email` has to use
+  `lower(...)`. Writing it down here and in a code comment on `normalizeEmail` is the guard.
 
 ## 5b. Flow 2 in detail (R1): an unverified same-email account can accept the invite
 
@@ -422,3 +407,58 @@ password → accepted and lands on `/portal`; unverified user with the wrong pas
   `/dashboard`. R3 (a later flow) only tells them to use the client login. It doesn't delete
   anything.
 - I haven't reproduced cases A–D in a browser. The table comes from reading the code.
+
+## 7. Reviews
+
+### E1 backend review (13 Dec 2026)
+
+Reviewed: `src/lib/normalizeEmail.ts`, `addClient` in `src/lib/server/clients.ts`,
+`src/routes/invite/[token]/+page.server.ts`, `src/lib/server/therapistUpgrade.ts`,
+`src/lib/server/billingReferrals.ts`, and their tests. Nothing has been changed from it.
+
+**Verdict:** no bugs that break E1. Nothing else in `src/` still compares emails with capitals
+mattering. Better-auth 1.7.0 lowercases the email on sign-in, sign-up and Google sign-in. Reading
+the integration tests against `setup.ts` and `helpers.ts`, they should pass, and each "capitals"
+test would have failed on the old code. They still haven't been run (no local test DB).
+
+Each finding is sorted by **when** it's worth doing, given the later flows in section 4, so we
+don't polish code that R1 or R2 is about to rewrite.
+
+**For E1, now**
+
+1. **Medium, only if prod has mixed-case login emails.** The new lookups compare `user.email`
+   to the lowercased email, with no `lower()` on the stored side. A login saved as
+   `Sam@gmail.com` would stop being found, and if both `Sam@x` and `sam@x` existed as separate
+   accounts, either could accept the other's invite. R1 and R2 use the same lookup, so this
+   stays true for them. **Action:** run the prod check before deploying:
+   `SELECT count(*) FROM "user" WHERE email <> lower(email);`. If 0, nothing to change.
+2. **Low.** `therapistUpgrade.ts:65` sends the "add a practice" email to the address as typed
+   (`Sam@Example.com`), not the account's stored address. No later flow touches this file.
+   **Suggested:** send to `existingUser.email`, and make its test check the recipient, not only
+   that one email was sent.
+
+**Carried into a later flow (that flow rewrites the code involved)**
+
+3. **Test gap: no test that a *different* logged-in user is still refused when the invite has
+   capitals.** R2 replaces the "Wrong account" screen (`loggedInAsOther`) with an automatic
+   logout, so a test of today's load output would be deleted in R2. **Moved to R2:** its tests
+   cover "different user → logged out, shown the normal form" and "`acceptAsSelf` from a
+   different user → 403, client not linked", both with a capitalised invite.
+4. **Nit: the same email is lowercased two or three times on the invite page, and the comment
+   on line 143 says "already lowercase" right before a helper lowercases it again.** R1 rewrites
+   that exact block of the `password` action (`signInExistingInvitedUser`), and R2 rewrites the
+   load. **Moved to R1/R2:** tidy the comment and the repeat calls while rewriting them.
+5. **Nit: `acceptAsSelf` checks "is anyone logged in?" before a helper that already handles
+   it.** The check is needed so TypeScript knows `locals.user` exists, but nothing says so.
+   **Moved to R2** (it edits this file): add a one-line comment.
+
+**No action**
+
+6. `resendInvite` still sends to old capitalised addresses. Mail delivery ignores capitals.
+7. The "practitioner accepts with `acceptAsSelf`" test would have passed before E1 too. It fills
+   an older gap; it isn't proof of the lowercase fix.
+
+**Not part of this feature**
+
+8. The "Add client" action doesn't check the email's format on the server, only that it isn't
+   empty (`(app)/clients/+page.server.ts:39-41`). Not new. Put in the queue as its own item.

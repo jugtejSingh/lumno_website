@@ -1,13 +1,17 @@
 import { randomUUID } from 'node:crypto';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-const { completeTherapistUpgrade } = await import('$lib/server/therapistUpgrade');
+const { completeTherapistUpgrade, requestTherapistUpgrade } = await import(
+	'$lib/server/therapistUpgrade'
+);
+const { sendEmail } = await import('$lib/server/email');
 const { db } = await import('$lib/server/db');
 const { verification } = await import('$lib/server/db/schema');
 const { resetDb, mkUser } = await import('./helpers');
 
 beforeEach(async () => {
 	await resetDb();
+	vi.clearAllMocks();
 });
 
 async function mkUpgradeToken(userId: string) {
@@ -20,6 +24,17 @@ async function mkUpgradeToken(userId: string) {
 	});
 	return token;
 }
+
+describe('requestTherapistUpgrade', () => {
+	it('finds the existing account when the sign-up email was typed with capitals', async () => {
+		const existing = await mkUser({ email: 'sam@example.com' });
+		await requestTherapistUpgrade('Sam@Example.com', 'Sam Practitioner', 'https://app.test');
+		expect(sendEmail).toHaveBeenCalledOnce();
+
+		const [pending] = await db.select().from(verification);
+		expect(JSON.parse(pending.value)).toEqual({ userId: existing.id, name: 'Sam Practitioner' });
+	});
+});
 
 describe('completeTherapistUpgrade', () => {
 	it('returns already_therapist (not a thrown error) when two completions race', async () => {

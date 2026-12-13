@@ -15,15 +15,38 @@ import { describeAuthError, describeOAuthError } from '$lib/server/authErrors';
 import { parsePhone } from '$lib/phone';
 import { hasClientProfile, parseClientProfile } from '$lib/clientProfile';
 import { logError } from '$lib/server/log';
+import { normalizeEmail } from '$lib/normalizeEmail';
 import { savePhone, sendPhoneCode, verifyPhoneCode } from '$lib/server/phoneVerification';
 
 // A client row can be created without an email (the invite is then never sent);
 // such a row can't be accepted, so treat it the same as a missing invite.
+// The email is returned lowercased: invites saved before emails were normalised may still
+// have capitals, and login emails are always lowercase (see normalizeEmail).
 async function loadValidInvite(token: string) {
 	const result = await getInviteByToken(token);
 	if ('error' in result) return null;
 	if (!result.client.email) return null;
-	return { ...result.client, email: result.client.email };
+	return { ...result.client, email: normalizeEmail(result.client.email) };
+}
+
+// Whether the logged-in user is the person the invite was sent to. Both sides are
+// lowercased, so `Sam@gmail.com` on the invite matches the `sam@gmail.com` login.
+function isSignedInAsInvitedEmail(
+	signedInUser: { email: string } | null | undefined,
+	invitedEmail: string
+): boolean {
+	if (!signedInUser) {
+		return false;
+	}
+	return normalizeEmail(signedInUser.email) === normalizeEmail(invitedEmail);
+}
+
+// The login account that already uses the invited email, if any. Login emails are stored in
+// lowercase by better-auth, so the invited email is lowercased before the lookup.
+async function findUserByInvitedEmail(invitedEmail: string) {
+	const loginEmail = normalizeEmail(invitedEmail);
+	const [existingUser] = await db.select().from(user).where(eq(user.email, loginEmail));
+	return existingUser;
 }
 
 // The client's own timezone (see TimezoneSelect.svelte), required at sign-up. null when
@@ -66,10 +89,12 @@ export const load: PageServerLoad = async (event) => {
 		return { invite: null, invalid: INVALID_REASONS.not_found };
 	}
 	const therapistName = result.therapistName;
+	const invitedEmail = normalizeEmail(invite.email);
 
-	const [existingUser] = await db.select().from(user).where(eq(user.email, invite.email));
+	const existingUser = await findUserByInvitedEmail(invitedEmail);
 
 	const loggedInUser = event.locals.user;
+	const isLoggedInAsInvitedEmail = isSignedInAsInvitedEmail(loggedInUser, invitedEmail);
 	const oauthError = describeOAuthError(
 		'invite.oauth',
 		event.url,
@@ -77,14 +102,14 @@ export const load: PageServerLoad = async (event) => {
 		{ clientId: invite.id }
 	);
 	return {
-		invite: { name: invite.name, email: invite.email, therapistName },
+		invite: { name: invite.name, email: invitedEmail, therapistName },
 		invalid: null,
 		oauthError,
 		hasAccount: Boolean(existingUser),
 		// false once the Google action has saved it before the OAuth round trip
 		needsProfile: !hasClientProfile(invite),
-		loggedInAsMatch: loggedInUser ? loggedInUser.email === invite.email : false,
-		loggedInAsOther: loggedInUser ? loggedInUser.email !== invite.email : false
+		loggedInAsMatch: isLoggedInAsInvitedEmail,
+		loggedInAsOther: Boolean(loggedInUser) && !isLoggedInAsInvitedEmail
 	};
 };
 
@@ -115,7 +140,9 @@ export const actions: Actions = {
 			return fail(400, TIMEZONE_ERROR);
 		}
 
-		const [existingUser] = await db.select().from(user).where(eq(user.email, invite.email));
+		// invite.email is already lowercase (loadValidInvite), so it's also the email passed
+		// to better-auth below
+		const existingUser = await findUserByInvitedEmail(invite.email);
 
 		let userId: string;
 		try {
@@ -266,7 +293,7 @@ export const actions: Actions = {
 		if (!invite) {
 			return fail(400, { message: 'This invite is no longer valid.' });
 		}
-		if (!event.locals.user || event.locals.user.email !== invite.email) {
+		if (!event.locals.user || !isSignedInAsInvitedEmail(event.locals.user, invite.email)) {
 			return fail(403, { message: 'Log in with the invited email to accept.' });
 		}
 
