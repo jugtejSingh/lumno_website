@@ -10,6 +10,7 @@ import { auth } from '$lib/server/auth';
 import { db } from '$lib/server/db';
 import { therapist } from '$lib/server/db/schema';
 import { listClientsForUser } from '$lib/server/clients';
+import { clientFor } from '$lib/server/destination';
 import { ACTIVE_CLIENT_COOKIE, setActiveClientCookie } from '$lib/server/activeClient';
 import { ratelimit } from '$lib/server/rateLimit';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
@@ -88,27 +89,33 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 		}
 	}
 
-	// A session with a user but neither a therapist nor a client row (e.g. a
-	// therapist deletes a client while that client still holds a valid session
-	// cookie) would otherwise bounce forever between the (app) and (portal)
-	// guards below — sign out instead of looping.
+	// A Google login that never answered "Who are you?" (they closed the tab) has neither a
+	// practice nor a client row. On a practitioner-app page, ask them again rather than logging
+	// them out with a "no longer linked" message that isn't true for them. clientId is only
+	// filled in for portal pages, so the client row is looked up here; a client is left to the
+	// (app) gate below, which sends them to /portal.
+	if (event.locals.user && !event.locals.therapistId && event.route.id?.startsWith('/(app)')) {
+		const clientRow = await clientFor(event.locals.user.id);
+		if (!clientRow) {
+			redirect(302, '/login/who-are-you');
+		}
+	}
+
+	// A session with a user but no client row on a portal page (e.g. a therapist deletes a
+	// client while that client still holds a valid session cookie) would otherwise bounce
+	// forever between the (portal) guard and /portal — sign out instead of looping.
 	if (
 		event.locals.user &&
 		!event.locals.therapistId &&
 		!event.locals.clientId &&
-		(event.route.id?.startsWith('/(app)') || event.route.id?.startsWith('/(portal)'))
+		event.route.id?.startsWith('/(portal)')
 	) {
 		const { headers } = await auth.api.signOut({
 			headers: event.request.headers,
 			returnHeaders: true
 		});
-		// usually a client whose practitioner removed them, so portal routes land on
-		// the client login
-		if (event.route.id?.startsWith('/(portal)')) {
-			headers.set('Location', '/login/client?error=account_removed');
-		} else {
-			headers.set('Location', '/login?error=account_removed');
-		}
+		// usually a client whose practitioner removed them, so they land on the client login
+		headers.set('Location', '/login/client?error=account_removed');
 		return new Response(null, { status: 302, headers });
 	}
 

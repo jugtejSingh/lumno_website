@@ -628,6 +628,232 @@ out and redirects back to the invite.
   iframes from other sites can't do it (no cookies sent), and invalid, expired or used tokens log
   nobody out. A nuisance, not a takeover.
 
+## 5d. Flow 4 in detail (P1 + R4, then P2): "Who are you?" before anything is created
+
+(15 Dec 2026. The ideas are under **P1**, **P2** and **R4** in section 4.)
+
+### Goal
+
+Nobody becomes a practitioner without saying so first.
+- **Email sign-up (P1):** "Register" on `/login` first asks "Who are you?". The sign-up form only
+  appears after "I'm a practitioner".
+- **First-time Google sign-in (R4):** the Google callback no longer creates a practitioner
+  profile by itself. Someone with no practice yet is asked the same question first.
+- **P2:** a small line next to the homepage "Get started" buttons for invited clients.
+
+Practitioners who already have a practice never see the question (your answer 4).
+
+### Questions for you
+
+1. **Split P2 into its own flow?** P1 and R4 must ship together (Google would skip P1
+   otherwise), but P2 is only homepage wording and doesn't depend on them. Per "one tiny flow at
+   a time" I recommend: **this flow = P1 + R4**, and **P2 next as its own small flow.**
+2. **Someone who is already a client uses "Continue with Google" on the practitioner login.**
+   Today they get a practice created silently (this is case C). After R4 they'll be asked "Who
+   are you?". If they answer "My practitioner invited me", should they be:
+   - **(a) sent to their client portal (recommended):** they're already a client, so there's
+     nothing to wait for.
+   - **(b) logged out with the "open your invite email" message,** like everyone else.
+3. **Coming from the pricing page.** A logged-out practitioner who clicks "Buy" on `/pricing`
+   is sent to `/login?tab=register`. Should they skip the question, since buying a plan already
+   says they're a practitioner?
+   - **(a) Skip it (recommended):** the pricing page sends them to
+     `/login?tab=register&as=practitioner`, which opens straight on the form.
+   - **(b) Ask everyone,** one extra click.
+4. **A Google login with no practice and no client row opens the practitioner app.** This
+   happens if they closed the tab at the question. Today `hooks.server.ts` logs them out with
+   "Your account is no longer linked to a profile", which is wrong for them.
+   - **(a) Send them to the "Who are you?" page instead (recommended).** A small change in
+     `hooks.server.ts`, for practitioner-app pages only. The client-portal behaviour (a removed
+     client) stays as it is.
+   - **(b) Leave it.** They see the misleading banner, then get the question the next time
+     they use Google on `/login`.
+5. **The invite page and Google-only accounts** (from R4's "things to know"). Someone who
+   answered "invited" has a Google login with no password. Their invite page says "Log in as …
+   to accept" with a password box, and they have no password. Continue with Google on that page
+   works, but nothing points them to it. I recommend **a separate small flow after this one**,
+   since it's a different page. Or it can go into this flow.
+
+### Your answers (15 Dec 2026)
+
+Yes to every recommendation: 1 P2 becomes its own flow after this one; 2(a) an existing client
+who answers "invited" goes to `/portal`; 3(a) the pricing page skips the question; 4(a) a bare
+login on a practitioner-app page goes to the question page; 5 the invite-page hint for
+Google-only accounts is a separate flow after this one. Option A.
+
+Added after talking through the **Log in** tab (15 Dec 2026), both approved:
+- **Email login on the practitioner page by a client:** no practice but a client row → go to
+  `/portal` instead of "This account has no practice set up."
+- **Google from the Log in tab by a client:** no practice but a client row → `/portal`, without
+  the question. Register's Google still asks.
+
+### Options for the "Who are you?" question
+
+**A. A question on `/login` for email, and a separate page for Google (recommended).**
+- Email: when "Register" is picked, the page shows two cards, and the form only after
+  "I'm a practitioner". Nothing changes on the server: no row exists until the form is submitted.
+- Google: the callback sends a first-time user (no practice) to a new page,
+  `/login/who-are-you`. That page is needed because by then better-auth has already logged them
+  in, so the answer has to be saved on the server.
+- Pros: the email path stays frontend-only. Google is handled where the login actually happens.
+- Cons: the same two cards appear in two places (one shared component fixes that).
+
+**B. Ask on `/login` for both, before Google starts.** Hide the Google button until they pick
+"practitioner", and remember the answer through the Google round trip.
+- Cons: it doesn't help someone who uses Google from the **Log in** tab for the first time. That
+  path still needs the callback check. So it's A plus extra work.
+
+### Stages
+
+- **Database:** skipped. Nothing new is stored; the practitioner row is just created later.
+- **Backend:** the Google callback, the new `/login/who-are-you` page's server code, and
+  (question 4a) `hooks.server.ts`.
+- **Frontend:** the cards on `/login`, the new page, and the client-login message.
+
+### Backend changes (option A)
+
+**`src/routes/login/google/callback/+page.server.ts`**
+- Remove the `createTherapistProfile` call. A Google user on the practitioner login with no
+  practice yet is redirected to `/login/who-are-you`. Everything else (the client role, existing
+  practitioners going to `/dashboard`) stays the same.
+
+**New `src/routes/login/who-are-you/+page.server.ts`**
+- `load`:
+  - Nobody logged in → `/login`.
+  - Already a practitioner → `/dashboard`. They never see the question.
+  - Otherwise, show the page.
+- Action `practitioner`:
+  - Needs a logged-in user.
+  - If they're already a practitioner (for example a double-click), just go to `/dashboard`.
+  - Otherwise create the practice with `createTherapistProfile(userId, { photoUrl })`, exactly
+    what the callback does today, then go to `/dashboard`.
+  - `therapist.userId` is unique, so if two clicks race, the second insert's "already exists"
+    error also just goes to `/dashboard` instead of crashing.
+- Action `invited`:
+  - If they already have a client row (question 2a), go to `/portal`.
+  - Otherwise log them out (`auth.api.signOut`) and go to `/login/client?invited=1`.
+- Helper names: `isAlreadyPractitioner(userId)` (wraps the existing `therapistFor`),
+  `createPracticeForGoogleUser(user)`, `isUniqueViolation(error)`.
+
+**`src/lib/server/loginActions.ts`** (Log in tab, email)
+- In `signInEmailAction`, when the practitioner page finds no practice for the account: if the
+  account has a client row, keep the new session and go to `/portal`. Only with no client row
+  either, discard the session and show today's error. The client page is unchanged. A helper
+  `destinationAfterPractitionerLogin(userId)` returns `/dashboard`, `/portal` or nothing.
+
+**`src/lib/server/loginActions.ts`** (Google, which tab it came from)
+- `signInGoogleAction` reads a hidden form field `from` (`login` or `register`, anything else
+  counts as `register`) and adds it to the callback URL:
+  `/login/google/callback?role=Therapist&from=login`. The client page doesn't send it and is
+  unchanged.
+- It's only a hint about which screen they were on. It can't create anything on its own: the
+  worst a faked value does is skip the question for someone who already has a client row.
+
+**`src/routes/login/google/callback/+page.server.ts`** (addition)
+- For the practitioner role with no practice: if `from=login` and the account has a client row,
+  go to `/portal`. Everyone else with no practice goes to `/login/who-are-you`.
+
+**`src/hooks.server.ts`** (only with question 4a)
+- In the "user with no practice and no client row" check, practitioner-app pages redirect to
+  `/login/who-are-you` instead of logging out. Client-portal pages keep today's logout and
+  "account removed" message.
+
+**Backend as built (15 Dec 2026), where it differs from the plan above**
+
+- No new destination helper (simplified at your request). The existing `destinationFor`
+  (practice first, then client) is used for the practitioner email login and for Google from the
+  Log in tab; `destinationForRole` for the client page and for Google from Register.
+  `destination.ts` is unchanged. `loginActions.ts` only adds `parseGoogleStartScreen` and
+  `googleCallbackUrlFor`.
+- **`hooks.server.ts`:** on practitioner-app pages the client row is never looked up (only
+  portal pages do that). So the new check looks it up itself: no practice and no client row →
+  `/login/who-are-you`, while a client is left to the existing gate, which sends them to
+  `/portal`.
+  - **Behaviour change:** before, a client-only login that opened a practitioner-app page
+    (e.g. typed `/dashboard`) was logged out with "no longer linked to a profile". Now they go to
+    `/portal`.
+  - The portal-page logout is unchanged. Its practitioner-app `else` branch
+    (`/login?error=account_removed`) could no longer run, so I removed it. The "account removed"
+    banner on `/login` is now never triggered (it stays until you decide).
+- **`src/routes/+layout.server.ts` (the `pending_plan` risk):** the layout used to consume the
+  cookie on any logged-in request. It now only consumes it once the login has a practice, so
+  "I'm a practitioner" → `/dashboard` → `/pricing` still works, for existing clients too (review
+  item 1). The cookie expires after an hour anyway.
+- **who-are-you `invited`** sends an existing practitioner to `/dashboard` instead of logging
+  them out (review item 2).
+- **who-are-you `invited` no longer logs anyone out** (your call, 15 Dec 2026). Someone with
+  neither row stays logged in and goes to `/login/client?invited=1`. If they then open the invite
+  link in the same browser, the invite page sees the same email and goes straight to "Join".
+
+### Frontend changes
+
+**New `src/lib/components/Login/WhoAreYou.svelte`** (shared by both places)
+- Two large cards, both buttons:
+  - "I'm a practitioner": "Set up my practice."
+  - "My practitioner invited me": "I want to book and see my sessions."
+- It doesn't decide what happens; the page that uses it does.
+
+**`src/routes/login/+page.svelte`**
+- When "Register" is picked, show `WhoAreYou` first, with the Google button and the form
+  hidden.
+  - "I'm a practitioner" → today's Google button and sign-up form, as now.
+  - "My practitioner invited me" → "Open the invite email from your practitioner and tap the
+    button in it. You don't need to sign up here." and a "Client? Log in here" link to
+    `/login/client`.
+  - A "Back" link returns to the two cards.
+- The "Log in" tab is unchanged.
+- With question 3a, `?as=practitioner` opens straight on the form. Only
+  `src/routes/pricing/+page.svelte` (its two "Get started" links) uses it.
+
+**`src/lib/components/Login/GoogleSignIn.svelte`**
+- An optional `from` prop, sent as a hidden `from` field when set. `/login` passes `login` or
+  `register` depending on the tab. `/login/client` passes nothing.
+
+**New `src/routes/login/who-are-you/+page.svelte`**
+- Title "Welcome to Lumno", then `WhoAreYou`. Each card submits its action (`practitioner` or
+  `invited`).
+
+**`src/routes/login/client/+page.svelte`**
+- With `?invited=1`, show a banner: "Open the invite email from your practitioner and tap the
+  button in it to finish joining." This page already shows other banners the same way.
+
+### Tests for later
+
+- The callback: a first-time Google user on the practitioner login → `/login/who-are-you`, and
+  no practitioner row is created.
+- Who-are-you `practitioner` → the row is created and they land on `/dashboard`. Twice in a row
+  → still one row, no crash.
+- Who-are-you `invited` → no row; logged out → `/login/client?invited=1`. With a client row
+  (2a) → `/portal`.
+- An existing practitioner opening `/login/who-are-you` → `/dashboard`.
+- Email login on `/login` by a client-only account → `/portal`, with the session kept. By an
+  account with neither row → today's error, with the session discarded.
+- Google from the Log in tab (`from=login`) by a client-only account → `/portal`, no question.
+  From Register → the question.
+- A logged-out POST to both who-are-you actions; the pricing cookie surviving callback →
+  question → `/dashboard` (from the backend review).
+- With 4a: a bare login on a practitioner-app page → `/login/who-are-you`. A bare login on a
+  client-portal page → logged out as today.
+
+### Decisions I'd be making on your behalf
+
+- The URL `/login/who-are-you`, the card wording, and the component and helper names.
+- The "invited" answer on the Google page logs them out. A bare Google login with nothing behind
+  it is useless to keep, and the invite page logs them in again with Google anyway.
+- The answer isn't saved anywhere. Closing the tab means they get the question again next time.
+
+### Risks
+
+- **Real practitioners using Google for the first time get one extra click.** People who already
+  have a practice never see it.
+- **Bare Google logins pile up** for people who answer "invited" (better-auth creates the login
+  before our code runs). They're harmless, and the same as today with the "Wrong account" case.
+  Nothing cleans them up.
+- **`pending_plan`:** a practitioner who picked a plan, then signed up with Google for the first
+  time, used to land on `/dashboard`, and the root layout then sent them to `/pricing`. Now they
+  answer the question first. The cookie survives that step, so after "I'm a practitioner" the
+  layout still sends them to `/pricing`. I'll check this while building the backend.
+
 ## 6. Decisions I'd be making on your behalf, and risks
 
 - **Security (R1):** the email is only marked verified after better-auth has accepted the
@@ -832,3 +1058,50 @@ has been changed from it.
    `expect(data.loggedInAsOther).toBe(false)`, and the type at `:78` still has that field. The
    load no longer returns it, so the value is `undefined` and the check fails. **Suggested:**
    delete that line and the type field, either now or with the R2 tests in "Tests for later".
+
+### Flow 4 backend review (15 Dec 2026)
+
+Reviewed: `destination.ts`, `loginActions.ts`, `login/google/callback/+page.server.ts`, the new
+`login/who-are-you/+page.server.ts`, `hooks.server.ts` and `+layout.server.ts`. Nothing has been
+changed from it.
+
+**Verdict:** nothing high-severity, and no redirect loops.
+- A Google user can only get a practice through "I'm a practitioner". The only other places that
+  create one are email Register and the emailed upgrade link.
+- A faked `from=login` only sends someone who already has a client row to `/portal`.
+- `hooks.server.ts`: every combination of practice / client row / page area was traced, with no
+  loop. The extra client lookup only runs on practitioner-app pages when there's no practice.
+- The double-click check (`23505` via `error.cause`) matches how drizzle reports it. Logging out
+  inside the action clears the cookies. `user.image` is the Google photo.
+- An email login by a client-only account keeps its session and goes to `/portal`.
+- For a brand-new user, pricing → Google → question → "I'm a practitioner" ends on `/pricing`.
+
+**For this flow, now**
+
+1. **Fixed (15 Dec 2026). Medium. An existing client who buys a plan loses the plan.** `+layout.server.ts:41-46`.
+   A logged-out client clicks "Buy" on `/pricing` → Register → Google. On the callback page,
+   they're a client, so the layout uses up the cookie (they aren't a practitioner, so there's no
+   redirect). Then "I'm a practitioner" → `/dashboard` never gets to `/pricing`. That's this
+   feature's own case (a client becoming a practitioner too). **Suggested:** keep the cookie
+   whenever there's no practice yet (`!isTherapist` alone), not only when there's no client row.
+2. **Fixed (15 Dec 2026). Low. The `invited` action logs out an existing practitioner.**
+   `login/who-are-you/+page.server.ts:76-84`. The page sends practitioners to `/dashboard`, but
+   the action doesn't check. A stale tab or the back button posting "invited" would log a
+   practitioner out and send them to the client login. **Suggested:** check
+   `isAlreadyPractitioner` first and go to `/dashboard`.
+3. **Low, your call.** `hooks.server.ts:106-119`. A login with neither row that opens a
+   client-portal page (for example a Google user who closed the question tab, then followed an
+   old portal link) is still logged out with "account removed", which isn't true for them. The
+   plan kept the portal behaviour on purpose.
+4. **Nit, gone with fix 1.** The extra client-row lookup in the layout was removed.
+
+**Checked and not a problem**
+
+5. The review said the callback sends a logged-out `role=Client` visitor to `/login`. It doesn't:
+   `callback/+page.server.ts:31-33` sends them to `/login/client`.
+
+**Added to "Tests for later"**
+
+6. The double submit of "I'm a practitioner"; a logged-out POST to both actions; `from=login` vs
+   `register` for a client-only Google account; the pricing cookie surviving callback → question
+   → `/dashboard`; a client-only login opening `/dashboard` and landing on `/portal`.

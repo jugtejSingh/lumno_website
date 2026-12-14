@@ -21,9 +21,6 @@ export const load: LayoutServerLoad = async ({ locals, cookies }) => {
 		return { signedIn };
 	}
 
-	// One-shot: consumed now regardless of whether checkout actually starts.
-	cookies.delete(PENDING_PLAN_COOKIE, { path: '/' });
-
 	// Only therapists can subscribe, and only basic/pro route through here.
 	// hooks only resolves therapistId under /(app), so check directly.
 	let isTherapist: boolean;
@@ -33,7 +30,18 @@ export const load: LayoutServerLoad = async ({ locals, cookies }) => {
 		isTherapist = (await therapistFor(locals.user.id)) !== null;
 	}
 
-	if (isTherapist && (pending === 'basic' || pending === 'pro')) {
+	// Only someone with a practice can buy a plan. A first Google sign-in (even by an existing
+	// client) has no practice until they answer "Who are you?" (/login/who-are-you), so the
+	// plan is kept until then and "I'm a practitioner" still ends on /pricing. The cookie
+	// expires after an hour on its own.
+	if (!isTherapist) {
+		return { signedIn };
+	}
+
+	// One-shot: consumed now regardless of whether checkout actually starts.
+	cookies.delete(PENDING_PLAN_COOKIE, { path: '/' });
+
+	if (pending === 'basic' || pending === 'pro') {
 		redirect(302, `/pricing?buy=${pending}`);
 	}
 

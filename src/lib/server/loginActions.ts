@@ -53,6 +53,28 @@ export async function loadLoginPage(event: RequestEvent) {
 	return { oauthError };
 }
 
+// Which tab of the practitioner page the Google button was on. Anything other than an exact
+// 'login' counts as 'register', so a missing or faked value only ever leads to the
+// "Who are you?" question, never past it.
+function parseGoogleStartScreen(formData: FormData): 'login' | 'register' {
+	const startScreen = formData.get('from')?.toString();
+	if (startScreen === 'login') {
+		return 'login';
+	}
+	return 'register';
+}
+
+// Where Google sends the person back to. On the practitioner page it also says which tab they
+// started from, so the callback can let a client who only wanted to log in through to their
+// portal (see login/google/callback).
+function googleCallbackUrlFor(role: LoginRole, formData: FormData): string {
+	if (role === 'Client') {
+		return '/login/google/callback?role=Client';
+	}
+	const startScreen = parseGoogleStartScreen(formData);
+	return `/login/google/callback?role=Therapist&from=${startScreen}`;
+}
+
 export function signInEmailAction(role: LoginRole) {
 	return async (event: RequestEvent) => {
 		const formData = await event.request.formData();
@@ -78,7 +100,15 @@ export function signInEmailAction(role: LoginRole) {
 			return fail(failure.status, { message: failure.message });
 		}
 
-		const destination = await destinationForRole(userId, role);
+		// The practitioner page lets a client-only account through to its portal: clients often
+		// find this login by mistake, and they've only come to log in. A practice still wins.
+		// The client page stays strict: client accounts only.
+		let destination: '/dashboard' | '/portal' | null;
+		if (role === 'Therapist') {
+			destination = await destinationFor(userId);
+		} else {
+			destination = await destinationForRole(userId, 'Client');
+		}
 		if (!destination) {
 			await discardNewSession(event, sessionToken);
 			if (role === 'Therapist') {
@@ -94,6 +124,9 @@ export function signInEmailAction(role: LoginRole) {
 
 export function signInGoogleAction(role: LoginRole) {
 	return async (event: RequestEvent) => {
+		const formData = await event.request.formData();
+		const callbackUrl = googleCallbackUrlFor(role, formData);
+
 		let url: string;
 		try {
 			const result = await auth.api.signInSocial({
@@ -101,7 +134,7 @@ export function signInGoogleAction(role: LoginRole) {
 					provider: 'google',
 					// role survives the OAuth round-trip so the callback never provisions a
 					// therapist profile for someone signing in from the client page
-					callbackURL: `/login/google/callback?role=${role}`,
+					callbackURL: callbackUrl,
 					errorCallbackURL: loginPathFor(role)
 				},
 				headers: event.request.headers,
