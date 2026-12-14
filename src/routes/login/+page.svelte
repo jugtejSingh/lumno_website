@@ -6,6 +6,7 @@
 	import Banner from '$lib/components/Login/Banner.svelte';
 	import GoogleSignIn from '$lib/components/Login/GoogleSignIn.svelte';
 	import LoginForm from '$lib/components/Login/LoginForm.svelte';
+	import WhoAreYou from '$lib/components/Login/WhoAreYou.svelte';
 	import { page } from '$app/state';
 	import { enhance } from '$lib/enhance';
 	import type { ActionData, PageData } from './$types';
@@ -21,17 +22,47 @@
 
 	let mode = $state<'login' | 'register'>(initialMode());
 
-	const headTitle = $derived.by(() => {
-		if (mode === 'register') {
-			return 'Create your account';
+	// Register asks "Who are you?" before showing the Google button or the sign-up form, so
+	// clients who land here by mistake don't create a practice. 'unanswered' shows the two
+	// cards. The pricing page links with ?as=practitioner: buying a plan already answers it.
+	type RegisterChoice = 'unanswered' | 'practitioner' | 'invited';
+
+	function initialRegisterChoice(): RegisterChoice {
+		if (page.url.searchParams.get('as') === 'practitioner') {
+			return 'practitioner';
 		}
-		return 'Welcome back';
+		return 'unanswered';
+	}
+
+	let registerChoice = $state<RegisterChoice>(initialRegisterChoice());
+
+	function backToRegisterChoices() {
+		registerChoice = 'unanswered';
+	}
+
+	const headTitle = $derived.by(() => {
+		if (mode === 'login') {
+			return 'Welcome back';
+		}
+		if (registerChoice === 'unanswered') {
+			return 'Who are you?';
+		}
+		if (registerChoice === 'invited') {
+			return "You've been invited";
+		}
+		return 'Create your account';
 	});
 	const headSubtitle = $derived.by(() => {
-		if (mode === 'register') {
-			return 'Set up your practice in about two minutes';
+		if (mode === 'login') {
+			return 'Log in to your practice';
 		}
-		return 'Log in to your practice';
+		if (registerChoice === 'unanswered') {
+			return 'So we can take you to the right place';
+		}
+		if (registerChoice === 'invited') {
+			return 'Your practitioner has already set up your account';
+		}
+		return 'Set up your practice in about two minutes';
 	});
 
 	const checkEmail = $derived(page.url.searchParams.get('checkEmail') === '1');
@@ -80,9 +111,8 @@
 		>
 	</div>
 
-	<GoogleSignIn />
-
 	{#if mode === 'login'}
+		<GoogleSignIn from="login" />
 		<LoginForm message={form?.message} emailPlaceholder="you@practice.com">
 			{#snippet footer()}
 				Don't have an account?
@@ -90,7 +120,25 @@
 				<div class="other-role">Client? <a href="/login/client">Log in here</a></div>
 			{/snippet}
 		</LoginForm>
+	{:else if registerChoice === 'unanswered'}
+		<WhoAreYou onpick={(choice) => (registerChoice = choice)} />
+		<div class="switch-line">
+			Already have an account?
+			<button type="button" class="link-btn" onclick={() => (mode = 'login')}>Log in</button>
+		</div>
+	{:else if registerChoice === 'invited'}
+		<div class="invited-note">
+			Open the invite email from your practitioner and tap the button in it. You don't need to
+			sign up here.
+		</div>
+		<div class="switch-line">
+			<div>Already joined? <a href="/login/client">Client log in</a></div>
+			<div class="other-role">
+				<button type="button" class="link-btn" onclick={backToRegisterChoices}>Back</button>
+			</div>
+		</div>
 	{:else}
+		<GoogleSignIn from="register" />
 		<form class="form-block" method="POST" action="?/signUpEmail" use:enhance>
 			<div class="form-fields">
 				<div class="field-row">
@@ -120,6 +168,9 @@
 			<div class="switch-line">
 				Already have an account?
 				<button type="button" class="link-btn" onclick={() => (mode = 'login')}>Log in</button>
+				<div class="other-role">
+					<button type="button" class="link-btn" onclick={backToRegisterChoices}>Back</button>
+				</div>
 			</div>
 		</form>
 	{/if}
@@ -197,6 +248,18 @@
 
 	.other-role {
 		margin-top: 10px;
+	}
+
+	.invited-note {
+		margin-top: 24px;
+		font-size: 15px;
+		line-height: 1.5;
+		color: var(--text-primary);
+	}
+
+	.switch-line a {
+		color: var(--text-link);
+		font-weight: 700;
 	}
 
 	.other-role a {

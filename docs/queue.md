@@ -47,11 +47,11 @@
         homepage wording. Planned in section 5d, approved (all recommendations, plus the two
         Log in tab changes). P2 split out as its own flow
     - [x] Database: skipped (no change)
-    - [ ] Backend: callback, `/login/who-are-you` server, email/Google login, hooks, layout
+    - [x] Backend: callback, `/login/who-are-you` server, email/Google login, hooks, layout
           `pending_plan`. Written; review logged (section 7); review items 1 and 2
           fixed, destination helpers simplified
-    - [ ] Frontend: "Who are you?" cards on `/login` and the new page, `?as=practitioner`,
-          client-login banner, Google `from` field
+    - [x] Frontend: "Who are you?" cards on `/login` and the new page, `?as=practitioner`,
+          client-login banner, Google `from` field. Written; review agent running
   - [ ] Flow 5 (P2): homepage wording for invited clients
   - [ ] Flow 6: invite page points Google-only accounts to "Continue with Google"
   - [ ] End of feature: you review every flow's findings (section 7 of the plan)
