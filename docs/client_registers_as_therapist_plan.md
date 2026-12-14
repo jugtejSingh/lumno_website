@@ -514,6 +514,120 @@ option A relies on.
 - After R1 they still have a practitioner profile, so logging in from `/login` takes them to
   `/dashboard`. R3 deals with that.
 
+## 5c. Flow 3 in detail (R2): logged in with a different email → logged out automatically
+
+(14 Dec 2026. The idea, and why only a *different* email is logged out, is under **R2** in
+section 4.)
+
+### Goal
+
+Someone opens an invite while logged in with a **different** email from the invite (case D). Today
+they see a "Wrong account" screen with a "Log out" button, which non-technical users don't
+understand. After R2, the page logs them out by itself and shows the normal invite form, so they
+can sign up or log in as the invited email.
+
+Not changed: someone logged in **as** the invited email still gets "Join X's client portal"
+(`acceptAsSelf`), including when they come back from "Continue with Google".
+
+### Stages
+
+- **Database:** skipped.
+- **Backend:** the invite page's `load` logs out a different-email session.
+- **Frontend:** remove the "Wrong account" screen, and show a short notice if you pick it
+  (question 1).
+
+### Questions for you
+
+1. **Say anything after the logout?** One case makes silence confusing: they click "Continue
+   with Google", pick the wrong Google account, and land back on the same form with no
+   explanation. Options:
+   - **(a) A short notice above the form (recommended):** "You were logged out of
+     other@gmail.com because this invite is for sam@gmail.com." Shown once, on that page load
+     only.
+   - **(b) Nothing:** just the normal form.
+2. **Practitioners testing their own invite links** get logged out of their dashboard (on this
+   browser only). This was the "con" in section 4. Still OK?
+
+### Your answers (14 Dec 2026)
+
+1. **No notice (b).** Just log them out and show the normal invite form, so they log in or sign
+   up as the invited email and go through the usual setup. So there's no `loggedOutEmail` and no
+   notice in the frontend below.
+2. **Yes**, it's fine that a practitioner testing their own invite link gets logged out.
+
+Option A, approved.
+
+### Options
+
+**A. Log out inside the page `load` (recommended).** Call `auth.api.signOut` with the request's
+headers. better-auth's `sveltekitCookies` plugin (`auth.ts:86`) clears the session cookies through
+`event.cookies`, so the page that comes back is already logged out.
+- Pros: one request, nothing for the user to click, small change.
+- Cons: a page load with a side effect (see Risks).
+
+**B. Redirect through a logout step.** `load` redirects to a small logout endpoint, which signs
+out and redirects back to the invite.
+- Pros: the page `load` itself stays side-effect free.
+- Cons: an extra route and an extra round trip, for the same result.
+
+### Backend changes (option A), `src/routes/invite/[token]/+page.server.ts`
+
+1. A new helper, `logOutDifferentAccount(event)`, calls `auth.api.signOut({ headers })` and
+   returns nothing. A comment says why: a session for a different email only blocks the invite,
+   and only this browser's session is ended (other devices stay logged in, the same as the
+   existing `/logout` route).
+2. In `load`:
+   - If someone is logged in and it's **not** the invited email: call `logOutDifferentAccount`,
+     then build the page as if nobody were logged in. With question 1(a), also return
+     `loggedOutEmail` (the email that was logged out) for the notice.
+   - `loggedInAsOther` is removed from what `load` returns. `loggedInAsMatch` stays.
+3. **Not done (reverted 14 Dec 2026, your call):** tidy-ups from E1 don't belong in R2. E1
+   review items 4 and 5 are open again, for your end-of-feature review. What was planned:
+   - Item 4: the `load` lowercases the invited email itself and then helpers lowercase it again.
+     It'll lowercase once and pass that along.
+   - Item 5: `acceptAsSelf` checks "is anyone logged in?" before a helper that also handles
+     that. Add a one-line comment saying the check is there so TypeScript knows `locals.user`
+     exists. `acceptAsSelf` keeps refusing a different email (403), in case someone posts to it
+     directly.
+
+### Frontend changes, `src/routes/invite/[token]/+page.svelte`
+
+1. Remove the `{:else if data.loggedInAsOther}` "Wrong account" block, including its Log out
+   form.
+2. With question 1(a): above the invite form, if `data.loggedOutEmail` is set, a one-line
+   notice: "You were logged out of {loggedOutEmail} because this invite is for {invite.email}."
+3. Any Google error (`data.oauthError`) still shows, as it does today on the normal form.
+
+### Tests for later
+
+- Logged in with a different email → the session is ended, the page shows the normal form
+  (`loggedInAsMatch` false), and with 1(a) `loggedOutEmail` is set.
+- Logged in **as** the invited email → not logged out, "Join" screen.
+- Both of the above with a **capitalised** invite (moved from E1 review item 3).
+- `acceptAsSelf` from a different user → 403, client not linked, capitalised invite (E1 item 3).
+- After the logout, the next request has no `locals.user`, and `data.signedIn` is false on the
+  logout response itself (R2 backend review, item 1).
+
+### Decisions I'd be making on your behalf
+
+- Helper and field names (`logOutDifferentAccount`, `loggedOutEmail`).
+- The notice wording.
+- Only this browser's session is ended, not every device's (as section 4 says).
+
+### Risks
+
+- **A side effect on a page load.** Email link scanners don't carry the user's cookies, so they
+  can't trigger it. SvelteKit re-runs `load` after a form submit, but by then the person is
+  already logged out (or logged in as the invited email), so nothing more happens.
+- **Wrong Google account.** If they pick the wrong Google account, better-auth may already have
+  created a bare login for that Google email before we log it out. That happens today too (they
+  get "Wrong account"). R2 doesn't add or clean up these logins.
+- **The practitioner testing their link** (question 2).
+- **Logging someone out with a link** (from the R2 backend review). Any practitioner can send
+  someone a valid invite link, and opening it logs them out on that browser. Image tags and
+  iframes from other sites can't do it (no cookies sent), and invalid, expired or used tokens log
+  nobody out. A nuisance, not a takeover.
+
 ## 6. Decisions I'd be making on your behalf, and risks
 
 - **Security (R1):** the email is only marked verified after better-auth has accepted the
@@ -645,3 +759,76 @@ Reviewed: `src/routes/invite/[token]/+page.server.ts` (`isEmailNotVerifiedError`
 
 6. If the retry still fails with `EMAIL_NOT_VERIFIED` (the update matched no row), it goes
    through `describeAuthError` and the client is not linked.
+
+### R2 backend review (14 Dec 2026)
+
+Reviewed: R2's changes to `src/routes/invite/[token]/+page.server.ts` (`logOutDifferentAccount`,
+the `load` change, the two lookup helpers no longer lowercasing, and the `acceptAsSelf` comment).
+Nothing has been changed from it.
+
+**Verdict:** nothing breaks R2.
+- `signOut` inside `load` deletes the session row and expires both the session cookie and the
+  cached `session_data` cookie. SvelteKit allows `cookies.set` in a server `load`, so the next
+  request is logged out (the 5-minute cookie cache can't keep them in).
+- Every caller passes a lowercase invited email.
+- Coming back from Google with a different account logs them out once, with no loop, and
+  `oauthError` still shows.
+- No link in the app points at `/invite/…`, so hover preloading can't trigger the logout.
+- The `RequestEvent` type is fine.
+
+**For R2, now (pick any)**
+
+1. **Low. The root layout still thinks they're logged in on that one response.** The root
+   `+layout.server.ts` `load` runs in parallel with the page's and reads `locals.user` before our
+   logout clears it.
+   - **A:** the page comes back logged out but with `data.signedIn = true`. The footer feedback
+     dialog then hides its email box, and sending feedback fails with "email is not a valid
+     email address" until the next reload.
+   - **B (rarer):** a practitioner with a `pending_plan` cookie opens an invite. The layout
+     redirects to `/pricing` while the logout is still running. If the response is already
+     built, the cookies may not be cleared. The session row is gone, but the cached cookie can
+     show them as logged in for up to 5 minutes.
+
+   **Possible fix:** do the logout where it runs before every `load`, for example a redirect
+   back to the same invite URL right after `signOut`. That's option B from section 5c, as a
+   small follow-up.
+2. **Nit.** `loggedInUser` (`+page.server.ts:170`) still holds the old user after the logout.
+   It isn't used after that point.
+
+**Noted in Risks (accepted by design)**
+
+3. **Logging someone out with a link.** Any practitioner can create a valid invite and send
+   someone its link, which logs that person out on that browser. Image tags and iframes from
+   other sites don't send the cookies, so they can't do it. Invalid, expired or used tokens don't
+   log anyone out. It's a nuisance, not a takeover.
+
+**Added to "Tests for later"**
+
+4. A different-email session on the invite page is ended: the next request has no
+   `locals.user`, and `data.signedIn` is false on that response (it isn't today, see item 1).
+
+**Reverted after this review (14 Dec 2026):** the E1 tidy-ups (the helpers no longer
+lowercasing, and the TypeScript comment in `acceptAsSelf`) were taken back out of R2. The two
+helpers lowercase the invited email themselves again, as in E1. The findings above about the
+logout still apply.
+
+### R2 frontend review (14 Dec 2026)
+
+Reviewed: `src/routes/invite/[token]/+page.svelte` (the "Wrong account" block removed). Nothing
+has been changed from it.
+
+**Verdict:** no problems in the frontend change.
+- Nothing left over: `Button` and the `.form-title` / `.form-subtitle` / `.form-error` styles are
+  still used elsewhere.
+- `data.oauthError` still shows on the normal form, which is where someone lands after being
+  logged out on their return from Google.
+- The `{#if}` chain is correct: invalid invite → `loggedInAsMatch` → normal form.
+- Nothing else in `src/` or `tests/e2e` uses `loggedInAsOther` or "Wrong account".
+
+**For R2, now (outside the frontend files)**
+
+1. **Low. An existing test will now fail.** `tests/integration/inviteActions.test.ts:126`, "shows
+   the Join screen to the logged-in owner of the lowercase login", still checks
+   `expect(data.loggedInAsOther).toBe(false)`, and the type at `:78` still has that field. The
+   load no longer returns it, so the value is `undefined` and the check fails. **Suggested:**
+   delete that line and the type field, either now or with the R2 tests in "Tests for later".

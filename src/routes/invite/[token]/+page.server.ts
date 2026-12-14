@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { fail, redirect } from '@sveltejs/kit';
-import type { Actions, PageServerLoad } from './$types';
+import type { Actions, PageServerLoad, RequestEvent } from './$types';
 import { APIError } from 'better-auth/api';
 import { auth } from '$lib/server/auth';
 import { db } from '$lib/server/db';
@@ -48,6 +48,19 @@ async function findUserByInvitedEmail(invitedEmail: string) {
 	const loginEmail = normalizeEmail(invitedEmail);
 	const [existingUser] = await db.select().from(user).where(eq(user.email, loginEmail));
 	return existingUser;
+}
+
+// Logs out someone who opened this invite while logged in with a different email. That
+// session can only get in the way: the invite is for another address, and a non-technical
+// user doesn't understand a "wrong account" screen. Only this browser's session ends (the
+// same as the /logout route); other devices stay logged in.
+// better-auth's sveltekitCookies plugin (auth.ts) clears the session cookies through
+// event.cookies, so the page this request returns is already logged out.
+async function logOutDifferentAccount(event: RequestEvent) {
+	await auth.api.signOut({ headers: event.request.headers });
+	// the rest of this request should treat them as logged out too
+	event.locals.user = undefined;
+	event.locals.session = undefined;
 }
 
 // better-auth refuses to sign in an account whose email isn't verified yet
@@ -153,6 +166,12 @@ export const load: PageServerLoad = async (event) => {
 
 	const loggedInUser = event.locals.user;
 	const isLoggedInAsInvitedEmail = isSignedInAsInvitedEmail(loggedInUser, invitedEmail);
+	const isLoggedInAsDifferentEmail = Boolean(loggedInUser) && !isLoggedInAsInvitedEmail;
+	if (isLoggedInAsDifferentEmail) {
+		// they then log in or sign up as the invited email on the normal form below
+		await logOutDifferentAccount(event);
+	}
+
 	const oauthError = describeOAuthError(
 		'invite.oauth',
 		event.url,
@@ -166,8 +185,7 @@ export const load: PageServerLoad = async (event) => {
 		hasAccount: Boolean(existingUser),
 		// false once the Google action has saved it before the OAuth round trip
 		needsProfile: !hasClientProfile(invite),
-		loggedInAsMatch: isLoggedInAsInvitedEmail,
-		loggedInAsOther: Boolean(loggedInUser) && !isLoggedInAsInvitedEmail
+		loggedInAsMatch: isLoggedInAsInvitedEmail
 	};
 };
 
@@ -350,6 +368,8 @@ export const actions: Actions = {
 		if (!invite) {
 			return fail(400, { message: 'This invite is no longer valid.' });
 		}
+		// A different email is refused here too, in case someone posts to this action directly
+		// (the page load would have logged them out).
 		if (!event.locals.user || !isSignedInAsInvitedEmail(event.locals.user, invite.email)) {
 			return fail(403, { message: 'Log in with the invited email to accept.' });
 		}

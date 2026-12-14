@@ -36,12 +36,15 @@
     - [x] Backend: committed (`277392e`)
     - [x] Frontend: `autocapitalize="off"` + `autocorrect="off"` on the "Add client" email box,
           committed (`c038fc6`)
-  - [ ] Flow 2 (R1): an unverified same-email account can accept the invite.
-        Planned in section 5b (revision 2), approved (option A, stray email OK, pin better-auth)
+  - [x] Flow 2 (R1): an unverified same-email account can accept the invite. Written
+        (option A, better-auth pinned to 1.7.0); review logged in section 7 of the plan for
+        your end-of-feature review; not committed yet
+  - [x] Flow 3 (R2): logged in with a different email → logged out automatically.
+        Planned in section 5c, approved (no notice; practitioner logout OK)
     - [x] Database: skipped (no change)
-    - [ ] Backend: the invite password step verifies the email and signs in again; better-auth
-          pinned to 1.7.0. Written; review done (no bugs, section 7 of the plan), waiting for you to pick items
-    - [x] Frontend: skipped (no change)
+    - [x] Backend: `load` logs out a different-email session. Written; review logged (section 7)
+    - [x] Frontend: "Wrong account" screen removed. Written; review logged (section 7)
+  - [ ] End of feature: you review every flow's findings (section 7 of the plan)
   - [ ] Tests for the whole plan, once every flow is committed (each flow's "Tests for later")
 
 ## Up next

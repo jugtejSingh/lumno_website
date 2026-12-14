@@ -109,17 +109,6 @@
 				{#if data.invalid?.title === 'Invite already used'}
 					<Button href="/login/client" variant="primary">Log in</Button>
 				{/if}
-			{:else if data.loggedInAsOther}
-				<div class="form-title">Wrong account</div>
-				<div class="form-subtitle">
-					You're logged in with a different email than this invite ({data.invite.email}).
-				</div>
-				{#if data.oauthError}
-					<div class="form-error">{data.oauthError}</div>
-				{/if}
-				<form method="POST" action="/logout?to=client">
-					<Button type="submit" variant="secondary">Log out</Button>
-				</form>
 			{:else if data.loggedInAsMatch}
 				<div class="form-title">Join {data.invite.therapistName}'s client portal</div>
 				<div class="form-subtitle">Accept as {data.invite.email}?</div>
