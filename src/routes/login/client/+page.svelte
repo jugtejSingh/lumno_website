@@ -9,6 +9,8 @@
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	const accountRemoved = $derived(page.url.searchParams.get('error') === 'account_removed');
+	// set by /login/who-are-you when someone answers "My practitioner invited me"
+	const cameFromInvitedAnswer = $derived(page.url.searchParams.get('invited') === '1');
 </script>
 
 <svelte:head>
@@ -17,6 +19,11 @@
 
 <LoginLayout title="Welcome back" subtitle="Log in to view your sessions, payments, and notes" short>
 	{#snippet banners()}
+		{#if cameFromInvitedAnswer}
+			<Banner>
+				Open the invite email from your practitioner and tap the button in it to finish joining.
+			</Banner>
+		{/if}
 		{#if data.oauthError}
 			<Banner bad>{data.oauthError}</Banner>
 		{/if}

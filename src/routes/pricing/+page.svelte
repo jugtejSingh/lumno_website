@@ -123,7 +123,7 @@
 			// register; the root layout bounces back here with ?buy= once they're in.
 			if (res.redirected) {
 				document.cookie = `pending_plan=${TIER_TO_PLAN_NAME[tier]}; path=/; max-age=3600; samesite=lax`;
-				await goto('/login?tab=register');
+				await goto('/login?tab=register&as=practitioner');
 				return;
 			}
 			if (!res.ok) {
@@ -202,7 +202,7 @@
 								<div class="current-badge">Current plan</div>
 							{:else if plan.tier === 0}
 								{#if data.currentTier === null}
-									<Button href="/login?tab=register" variant="secondary">Get started</Button>
+									<Button href="/login?tab=register&as=practitioner" variant="secondary">Get started</Button>
 								{:else}
 									<Button variant="secondary" onclick={blockedDowngrade}>Choose Free</Button>
 								{/if}
