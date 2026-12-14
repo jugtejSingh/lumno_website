@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { APIError } from 'better-auth/api';
 import { auth } from '$lib/server/auth';
 import { db } from '$lib/server/db';
 import { user } from '$lib/server/db/schema';
@@ -47,6 +48,63 @@ async function findUserByInvitedEmail(invitedEmail: string) {
 	const loginEmail = normalizeEmail(invitedEmail);
 	const [existingUser] = await db.select().from(user).where(eq(user.email, loginEmail));
 	return existingUser;
+}
+
+// better-auth refuses to sign in an account whose email isn't verified yet
+// (`requireEmailVerification: true` in auth.ts), with this error code.
+function isEmailNotVerifiedError(error: unknown): boolean {
+	if (!(error instanceof APIError)) {
+		return false;
+	}
+	const errorCode = error.body?.code;
+	return errorCode === 'EMAIL_NOT_VERIFIED';
+}
+
+// Marks the invited email as verified. Allowed here because the invite link was emailed to
+// this address, and better-auth has just accepted the account's password (see
+// signInExistingInvitedUser). linkClientToUser marks it verified for the same reason; this
+// only does it earlier, so the sign-in can go through.
+async function markEmailVerifiedThroughInvite(invitedEmail: string) {
+	await db.update(user).set({ emailVerified: true }).where(eq(user.email, invitedEmail));
+}
+
+// Signs in the account that already uses the invited email and returns its user id.
+//
+// Someone who registered (often as a practitioner, by mistake) and never clicked the
+// verification email is refused with EMAIL_NOT_VERIFIED. better-auth only checks verification
+// AFTER the password has passed (better-auth 1.7.0, dist/api/routes/sign-in.mjs, the password
+// check comes before the emailVerified check), so that error proves the password was right.
+// We then mark the email verified and sign in again. Any other error, including a wrong
+// password, is thrown on unchanged and nothing is written. better-auth is pinned to an exact
+// version in package.json so this order can't change without someone re-checking it.
+//
+// invitedEmail must already be lowercase (loadValidInvite does that).
+async function signInExistingInvitedUser(
+	invitedEmail: string,
+	password: string,
+	headers: Headers
+): Promise<string> {
+	try {
+		const result = await auth.api.signInEmail({
+			body: { email: invitedEmail, password },
+			headers,
+			asResponse: false
+		});
+		return result.user.id;
+	} catch (error) {
+		if (!isEmailNotVerifiedError(error)) {
+			throw error;
+		}
+	}
+
+	await markEmailVerifiedThroughInvite(invitedEmail);
+
+	const retryResult = await auth.api.signInEmail({
+		body: { email: invitedEmail, password },
+		headers,
+		asResponse: false
+	});
+	return retryResult.user.id;
 }
 
 // The client's own timezone (see TimezoneSelect.svelte), required at sign-up. null when
@@ -140,19 +198,18 @@ export const actions: Actions = {
 			return fail(400, TIMEZONE_ERROR);
 		}
 
-		// invite.email is already lowercase (loadValidInvite), so it's also the email passed
-		// to better-auth below
+		// invite.email was lowercased by loadValidInvite, the same form better-auth stores login
+		// emails in, so it's used as it is for the lookup and for better-auth below
 		const existingUser = await findUserByInvitedEmail(invite.email);
 
 		let userId: string;
 		try {
 			if (existingUser) {
-				const result = await auth.api.signInEmail({
-					body: { email: invite.email, password },
-					headers: event.request.headers,
-					asResponse: false
-				});
-				userId = result.user.id;
+				userId = await signInExistingInvitedUser(
+					invite.email,
+					password,
+					event.request.headers
+				);
 			} else {
 				const result = await auth.api.signUpEmail({
 					body: { email: invite.email, password, name: invite.name },

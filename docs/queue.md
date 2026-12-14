@@ -37,10 +37,12 @@
     - [x] Frontend: `autocapitalize="off"` + `autocorrect="off"` on the "Add client" email box,
           committed (`c038fc6`)
   - [ ] Flow 2 (R1): an unverified same-email account can accept the invite.
-        Planned in section 5b (revision 2), waiting for your answers and approval
-    - [ ] Database: skipped (no change)
-    - [ ] Backend: the invite password step verifies the email and signs in again
-    - [ ] Frontend: skipped (no change)
+        Planned in section 5b (revision 2), approved (option A, stray email OK, pin better-auth)
+    - [x] Database: skipped (no change)
+    - [ ] Backend: the invite password step verifies the email and signs in again; better-auth
+          pinned to 1.7.0. Written; review done (no bugs, section 7 of the plan), waiting for you to pick items
+    - [x] Frontend: skipped (no change)
+  - [ ] Tests for the whole plan, once every flow is committed (each flow's "Tests for later")
 
 ## Up next
 

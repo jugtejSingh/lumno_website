@@ -407,12 +407,17 @@ different email (R2), and people who forgot their password.
    - **(a) Pin better-auth to exactly `1.7.0`** in `package.json`. Upgrades then happen only on
      purpose, and the upgrader re-checks `sign-in.mjs`. Changing `package.json` also changes the
      lock file (`npm install`), which I'd only do with your OK.
-   - **(b) One integration test against the real better-auth:** an unverified user with the
-     wrong password must get `INVALID_EMAIL_OR_PASSWORD`, never `EMAIL_NOT_VERIFIED`. It needs
-     the test database, which you aren't running right now, so it would sit there until you do.
-   - **(c) Neither:** just the comment in the code pointing at `sign-in.mjs`.
+   - **(b) Neither:** just the comment in the code pointing at `sign-in.mjs`.
 
-   My recommendation: **(a)** now, since it works without the test database.
+   A test against the real better-auth would also catch it, but tests come after the whole plan
+   is done (see "Tests for later" below). My recommendation: **(a)** now, so we're covered until
+   then.
+
+### Your answers (14 Dec 2026)
+
+1. **Option A.**
+2. **The stray verification email is fine.**
+3. **Pin better-auth to exactly `1.7.0`.**
 
 ### Options
 
@@ -466,7 +471,11 @@ That's fine because the password was proven. The person sees the normal error an
 
 **`package.json`**: only if you pick 3(a). Change `"^1.6.23"` to `"1.7.0"`.
 
-### Tests (`tests/integration/inviteActions.test.ts`, with the fake better-auth)
+`svelte-check` will be run on the stage. No tests are written in this flow.
+
+### Tests for later (written once the whole plan is done, not in this flow)
+
+In `tests/integration/inviteActions.test.ts`, with the fake better-auth:
 
 - Unverified user, correct password: the fake `signInEmail` fails first with
   `EMAIL_NOT_VERIFIED` and then succeeds → the user is now verified, `signInEmail` was called
@@ -477,8 +486,12 @@ That's fine because the password was proven. The person sees the normal error an
 - Verified user (the existing test "signs an existing user in instead of signing up") still
   calls `signInEmail` once.
 
-Plus the real-better-auth test, only if you pick 3(b). You aren't running integration tests
-right now, so I'll write these but not run them; `svelte-check` will be run.
+- The retry still fails with `EMAIL_NOT_VERIFIED` (the update matched no row) → the error goes
+  through `describeAuthError` and the client is not linked (from the R1 review, item 6).
+
+And one test against the **real** better-auth: an unverified user with the wrong password gets
+`INVALID_EMAIL_OR_PASSWORD`, never `EMAIL_NOT_VERIFIED`. This guards the order of checks that
+option A relies on.
 
 ### Decisions I'd be making on your behalf
 
@@ -507,8 +520,8 @@ right now, so I'll write these but not run them; `svelte-check` will be run.
   password, which the `EMAIL_NOT_VERIFIED` error proves. A wrong password changes nothing.
 - R1 relies on better-auth checking the password **before** it checks verification. That's true
   in v1.7.0, but a future upgrade could change the order. The invite tests use a fake
-  better-auth, so they can't catch that. See question 3 in section 5b (pin the version, and/or
-  one test against the real better-auth).
+  better-auth, so they can't catch that. See question 3 in section 5b (pin the version now; a
+  test against the real better-auth is in "Tests for later").
 - An account that registered with Google has no password. Its owner would use "Continue with
   Google" on the invite page, which already works, so R1 doesn't cover it.
 - After R1, this user still has a practitioner profile, so logging in from `/login` goes to
@@ -591,3 +604,44 @@ Accessibility is unchanged.
    better-auth already lowercases login emails. Could be added later for consistency.
 3. `spellcheck="false"` and `autocomplete="off"` (so the browser doesn't fill in the
    practitioner's own email) could join these props later. Not needed for E1.
+
+### R1 backend review (14 Dec 2026)
+
+Reviewed: `src/routes/invite/[token]/+page.server.ts` (`isEmailNotVerifiedError`,
+`markEmailVerifiedThroughInvite`, `signInExistingInvitedUser` and the `password` action),
+`package.json`, `package-lock.json`. Nothing has been changed from it.
+
+**Verdict:** no bugs and no security holes.
+- In better-auth 1.7.0, `EMAIL_NOT_VERIFIED` from `signInEmail` is only thrown after the password
+  check passes (`sign-in.mjs:332-339`). Nothing else configured here throws it. If
+  `sendVerificationEmail` fails, better-auth logs it and still throws `EMAIL_NOT_VERIFIED`.
+- `error.body.code` and the `APIError` class match what `authErrors.ts` already relies on.
+- The first, failing call sets no cookie.
+- The update by email hits the same row that better-auth looks up.
+- Nothing is written without a correct password. The app's per-IP limit (30/min) still covers
+  the form.
+- The lock-file change is complete.
+
+**For R1, now (pick any)**
+
+1. **Low.** `package.json:34` has `"auth": "^1.6.23"`. That's better-auth's CLI, used only by
+   `auth:schema` and never at runtime. It requires an exact `@better-auth/core` version, so a
+   later `npm install` that moves it could install a second copy of core next to better-auth's.
+   **Suggested:** pin `auth` to `1.7.0` too.
+2. **Nit.** Plan item 4 asked for the comment to sit on the second `signInEmail` call and give
+   the line number. It's on the helper, and names the file but not the line.
+   **Suggested:** add the line numbers (`sign-in.mjs:332-339`).
+3. **Nit.** The two `signInEmail` calls have the same body. A small `callSignInEmail(email,
+   password, headers)` helper would remove the repetition. It's readable as it is.
+
+**No action**
+
+4. With `sendOnSignIn`, the first call waits for the stray verification email to send, so a slow
+   email provider slows the accept a little. You accepted the stray email (question 2).
+5. Marking the email verified also lets the person log in to their practitioner account on
+   `/login`. `linkClientToUser` already does this today. R3 deals with the extra account.
+
+**Added to "Tests for later"**
+
+6. If the retry still fails with `EMAIL_NOT_VERIFIED` (the update matched no row), it goes
+   through `describeAuthError` and the client is not linked.
