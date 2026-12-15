@@ -6,9 +6,9 @@ import { countLikesByPostId, type PostLikes } from '$lib/server/communityLikeCou
 import type { FeedPost, LatestPost } from '$lib/types/community';
 
 // LatestPost only carries what the GET returns so far. PostCard needs a full FeedPost, so the
-// likes are added here, and the parts that aren't built yet (author line, edits, comments) get
-// empty values.
-function toFeedPost(post: LatestPost, likes: PostLikes): FeedPost {
+// likes and whether it's the viewer's own post are added here, and the parts that aren't built
+// yet (author line, edits, comments) get empty values.
+function toFeedPost(post: LatestPost, likes: PostLikes, isMine: boolean): FeedPost {
 	return {
 		id: post.id,
 		author: {
@@ -23,7 +23,7 @@ function toFeedPost(post: LatestPost, likes: PostLikes): FeedPost {
 		likeCount: likes.likeCount,
 		likedByMe: likes.likedByMe,
 		commentCount: 0,
-		isMine: false
+		isMine
 	};
 }
 
@@ -41,12 +41,15 @@ export const load: PageServerLoad = async ({ parent, locals }) => {
 		postIds.push(latestPost.id);
 	}
 	const viewerTherapistId = locals.therapistId!;
+	// slugs are unique, so the same slug means the same therapist
+	const viewerSlug = locals.therapist!.slug;
 	const likesByPostId = await countLikesByPostId(postIds, viewerTherapistId);
 
 	const posts: FeedPost[] = [];
 	for (const latestPost of latestPosts) {
 		const likes = likesByPostId.get(latestPost.id) ?? NO_LIKES;
-		posts.push(toFeedPost(latestPost, likes));
+		const isMine = latestPost.author.slug === viewerSlug;
+		posts.push(toFeedPost(latestPost, likes, isMine));
 	}
 	return { posts };
 };

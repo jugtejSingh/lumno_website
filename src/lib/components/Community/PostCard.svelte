@@ -4,6 +4,7 @@
 	import PostText from '$lib/components/Community/PostText.svelte';
 	import MediaViewer from '$lib/components/Community/MediaViewer.svelte';
 	import LikeButton from '$lib/components/Community/LikeButton.svelte';
+	import PostLikesButton from '$lib/components/Community/PostLikesButton.svelte';
 	import { mediaKindLabel } from '$lib/communityMedia';
 	import type { FeedPost, LatestPostMedia } from '$lib/types/community';
 
@@ -100,7 +101,12 @@
 		{/if}
 
 		<div class="actions">
-			<LikeButton postId={post.id} liked={post.likedByMe} {onlikechange} />
+			<!-- you can't like your own post; you see who liked it instead -->
+			{#if post.isMine}
+				<PostLikesButton postId={post.id} />
+			{:else}
+				<LikeButton postId={post.id} liked={post.likedByMe} {onlikechange} />
+			{/if}
 			<button type="button" onclick={oncomment}>
 				<span aria-hidden="true">💬</span> Comment
 			</button>

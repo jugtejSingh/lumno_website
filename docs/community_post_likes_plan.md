@@ -11,8 +11,8 @@ git history if we want to reuse ideas from them.
 | - | ---- | ------ |
 | 1 | **Like and unlike** a post | Committed (`d11e717`) |
 | 2 | **Like count** | Committed (`4fea5bf`) |
-| 3 | **The heart remembers you liked it** after a reload | Backend written, review below |
-| 4 | **"Who liked this" modal** for the post's owner | Not started |
+| 3 | **The heart remembers you liked it** after a reload | Committed (`fda9ff5`) |
+| 4 | **"Who liked this" modal** for the post's owner | Backend and frontend written, reviews below |
 
 Each flow gets its own plan section, stages, review and commit. Later flows aren't designed
 yet, so nothing for them is in the code.
@@ -272,6 +272,64 @@ Tapping a full heart unlikes, tapping an empty one likes; liking twice still doe
 - A post you liked loads with `likedByMe: true`; others' likes don't set it for you.
 - A post with no likes loads with `likeCount: 0, likedByMe: false`.
 
+## Flow 4: "who liked this" for the post's owner (approved 2026-12-15)
+
+### Goal
+
+On your own posts, the Like button is replaced by a "♥ Likes" button. It opens a modal listing
+who liked the post, newest first, 20 at a time with "Show more". Only the owner can see the list.
+
+### Your answers (2026-12-15)
+
+- One flow, not split.
+- Owner only. The server answers 404 to anyone else, so it doesn't reveal the list exists.
+- 20 at a time, "Show more" loads the next 20.
+- People who left the community stay in the count and the list. (Their posts still showing in
+  the feed is a separate item, logged in the queue.)
+
+### Questions for you
+
+- Answered: one simple modal; each person shows initials, name (links to their profile) and
+  "2h ago". From the media viewer it opens on top, and closing it goes back to the viewer.
+
+### Options for loading the list
+
+- **A. `GET /community/posts/<id>/likes?offset=…` endpoint (recommended).** The modal fetches
+  it when it opens and on "Show more". It's a read, not a write, so a form action doesn't fit
+  (same as `GET /community/posts`).
+  - Pro: the feed stays light; names are only loaded when the owner asks.
+- **B. Send the names with the feed for your own posts.**
+  - Con: heavier feed, no paging, and names go stale while the page is open.
+
+**Paging (changed 2026-12-16, your call: simplest for the prototype):** "skip N" with
+`?offset=20, 40, …`, not a cursor. The cursor cost ~60 extra lines for one rare case (a like
+arriving mid-scroll can repeat or skip one name), which is now a later problem.
+
+### Stages (option A)
+
+| Stage | File | Change |
+| ----- | ---- | ------ |
+| Database | none | Skipped. The primary key finds a post's likes; sorting a post's likes is cheap at this size. |
+| Backend | `src/lib/server/communityLikeCounts.ts` | `listPostLikers(postId, offset)`: 20 likers (name, slug, liked-at), newest first, plus `hasMore`. Same file as the counts (your preference). |
+| | `src/lib/types/community.ts` | `PostLiker` `{ name, slug, likedAt }` and `PostLikersPage` `{ likers, hasMore }`. |
+| | `src/routes/(app)/community/posts/[postId]/likes/+server.ts` (new) | `GET`: member (403) → valid id (400) → visible post (404) → you're the author (404) → valid offset (400) → the page. |
+| | `src/routes/(app)/community/+page.server.ts` | `isMine` is true when the author's slug is yours (`locals.therapist.slug`, slugs are unique), instead of always `false`. Fixes the queue item. |
+| Frontend | `src/lib/components/Community/PostLikesButton.svelte` (new; was `PostLikesDialog`, one file holds the button and its modal) | Uses `Dialog`. Loads the first 20 when opened. Shows loading, an error with "Try again" (any failure, including an expired session), "No likes yet", the rows, and "Show more". |
+| | `PostCard.svelte`, `MediaViewer.svelte` | On your own post, "♥ Likes" opens `PostLikesDialog` instead of showing `LikeButton`. |
+
+### Decisions I'd make, and risks
+
+- **Blocks (later):** `listPostLikers` will need to leave out people the owner blocked. I'll
+  leave a TODO next to the one in `findVisiblePost`.
+- **The count on the card is from page load.** The modal shows the live list, so the two can
+  differ until a reload.
+
+### Tests for later
+
+- A non-owner gets 404; a missing, deleted or hidden post gets 404; a bad id gets 400.
+- The owner gets 20 newest first; `offset` 20 gives the next 20; a bad offset gets 400.
+- Your own posts load with `isMine: true`, everyone else's with `false`.
+
 ## Reviews
 
 ### Flow 1 frontend review (2026-12-15)
@@ -486,3 +544,56 @@ the count can't go negative; after a reload, a tap on ♥ unlikes (−1) and on 
    once.** If something later reloads the page's data while it's open, new counts and hearts
    won't show. Nothing on `/community` does that today.
    - Fix (only if a reload is added later): copy `posts` again when `data.posts` changes.
+
+### Flow 4 backend review (2026-12-15)
+
+Scope: `parseLikersCursor` and `listPostLikers` in `communityLikeCounts.ts`, the new types, the
+new `posts/[postId]/likes/+server.ts`, `isMine` in `community/+page.server.ts`. Checked and fine:
+the `(time, slug) <` comparison matches `ORDER BY … DESC`; the cursor time round-trips exactly
+(microseconds, UTC); 20 likes exactly → no next page; check order leaks nothing (a non-owner
+with a bad cursor still gets 404); slugs are random UUIDs that never change, so `isMine` is safe
+and the cursor shows nothing private; `locals.therapist` is always set; no `rateLimit` import.
+
+1. **Bug (this stage), `communityLikeCounts.ts:79`: some impossible dates pass the cursor check
+   and give a 500 instead of 400.** Node's `Date.parse` rolls `2026-02-30…` forward to Mar 2, and
+   accepts year 0; Postgres refuses both. Only the owner can hit it, by editing the URL by hand.
+   - Fix: a helper `isRealCursorTime(text)` that checks the parsed date's ISO text starts with the
+     same `YYYY-MM-DDTHH:MM:SS`, and the year is at least 1.
+2. **Note (no fix):** if someone unlikes and likes again while the owner is paging, they move above
+   the cursor and won't show on later pages. Nobody is shown twice. Every cursor list works this way.
+- **Update 2026-12-16:** paging switched to `offset`, so items 1 and 2 no longer apply (the
+  cursor code is gone). Item 3 still stands.
+
+3. **Risk (frontend stage), `hooks.server.ts:126`: an expired session gets a 302 to `/login`.**
+   `fetch` follows it to the HTML login page (200), so `res.json()` throws.
+   - Fix (in `PostLikesDialog`): `redirect: 'manual'` or check `response.redirected`, and catch a
+     bad JSON body so it shows the "Try again" error.
+
+### Flow 4 backend re-review, offset paging (2026-12-16)
+
+No bugs or security issues. Checked: owner-only 404 and check order; `parseOffset` refuses
+negatives, decimals, `1e3` and empty values (400), and a huge offset just gives an empty page;
+21 rows → `hasMore`; only name, slug and liked-at are sent; slug comparison equals id comparison
+(slugs unique, not null); no cursor code left in `src`.
+
+### Flow 4 frontend review (2026-12-16)
+
+Scope: `PostLikesButton.svelte` (new), the `isMine` switch in `PostCard.svelte` and
+`MediaViewer.svelte`. Checked and fine: the modal shows above the media viewer; clicking its
+background closes only the modal; `likers.push` on `$state` is reactive; an expired session shows
+"Try again" (covers backend review item 3); no XSS; the actions row lines up.
+
+1. **Bug (this stage), `MediaViewer.svelte:263-266`: Escape with the likes modal open closes the
+   viewer too**, not just the modal. `Dialog` doesn't handle Escape, so the viewer's window
+   listener does.
+   - Fix: while open, `PostLikesButton` adds a `<svelte:window onkeydowncapture>` that closes the
+     modal on Escape and stops the key reaching the viewer.
+2. **Risk (this stage), `MediaViewer.svelte:268-281`: with the modal open, arrows still change the
+   photo behind it, and Tab moves through the viewer's buttons too.** Clumsy, not broken.
+   - Fix: the same capture listener swallows the arrow keys.
+3. **Risk (this stage), `PostLikesButton.svelte:61`: a repeated name crashes the list, not just
+   repeats it.** If someone likes between "Show more" clicks, the next page repeats a slug, and
+   Svelte throws on the duplicate `{#each}` key, so the list stops rendering.
+   - Fix: skip likers whose slug is already shown before `push`, or key the `{#each}` by index.
+4. **Nit, `PostLikesButton.svelte:66`: shows "2h", the agreed design said "2h ago".** Matches
+   the feed's post times, so maybe keep it.

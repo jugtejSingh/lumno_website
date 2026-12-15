@@ -35,12 +35,13 @@
             deleted. Written; review logged in the plan ("Form actions frontend review"):
             no bugs, 2 risks, 3 nits. Nit 4 (prettier) fixed; no-JS, item 3 (site-wide limit toast) and doc items dropped (your call)
   - [x] Flow 2: like count on everyone's posts. Committed (`4fea5bf`)
-  - [ ] Flow 3: the heart remembers you liked it after a reload. Approved
+  - [x] Flow 3: the heart remembers you liked it after a reload. Committed (`fda9ff5`)
+  - [ ] Flow 4: "who liked this" modal for the owner (one flow, also fixes `isMine`). Approved
     - [x] Database: skipped
-    - [ ] Backend: `countLikesByPostId` also returns `likedByMe`. Written; review logged in the plan ("Flow 3 backend
-          review"): no bugs or risks, 1 doc nit, 1 note
-    - [x] Frontend: skipped
-  - [ ] Flow 4: "who liked this" modal for the post's owner
+    - [ ] Backend: `listPostLikers`, `GET /community/posts/<id>/likes`, real `isMine`. Written; switched to simple `?offset=` paging
+          (your call); re-review: no bugs. Old review item 3 is for the frontend
+    - [ ] Frontend: `PostLikesButton` (button + modal), "♥ Likes" on your own posts. Written;
+          review logged in the plan ("Flow 4 frontend review"): 1 bug, 2 risks, 1 nit
 
 - [ ] Clients registering as practitioners by mistake, then getting stuck on their invite.
       Brainstorm and plan: `docs/client_registers_as_therapist_plan.md`. Flows in order:
@@ -77,6 +78,9 @@
 
 ## Up next
 
+- [ ] Community: when someone leaves the community (turns it off in Settings), hide their posts
+      (and comments, once built) from the feed. Their likes stay (your call, 2026-12-15). Today
+      `listLatestPosts` still shows their posts
 - [ ] Likes: your own posts show a Like button, because `isMine` is always `false` in
       `src/routes/(app)/community/+page.server.ts`. Clicking it gets a 400 and a toast. Fix by
       sending the real `isMine` from the load (or, on the page, compare the author's slug with yours)
@@ -105,3 +109,4 @@
 - [x] Block `.env` reads in `~/.claude/settings.json`
 - [x] Global `~/.claude/CLAUDE.md`: added "One tiny flow at a time"
 - [x] Global `~/.claude/CLAUDE.md`: no half-done features ship, so don't flag gaps a later flow fills
+- [x] Global `~/.claude/CLAUDE.md`: "Simplest version first" (prototype; edge cases are later)

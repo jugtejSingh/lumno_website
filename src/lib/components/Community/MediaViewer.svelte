@@ -4,6 +4,7 @@
 	import PostHeader from '$lib/components/Community/PostHeader.svelte';
 	import PostText from '$lib/components/Community/PostText.svelte';
 	import LikeButton from '$lib/components/Community/LikeButton.svelte';
+	import PostLikesButton from '$lib/components/Community/PostLikesButton.svelte';
 	import type { FeedPost } from '$lib/types/community';
 
 	// Full-screen view of a post's photos and videos. The media is on the left, with arrows,
@@ -466,7 +467,12 @@
 			{/if}
 
 			<div class="actions">
-				<LikeButton postId={post.id} liked={post.likedByMe} {onlikechange} />
+				<!-- you can't like your own post; you see who liked it instead -->
+				{#if post.isMine}
+					<PostLikesButton postId={post.id} />
+				{:else}
+					<LikeButton postId={post.id} liked={post.likedByMe} {onlikechange} />
+				{/if}
 			</div>
 
 			<section class="comments" aria-label="Comments">

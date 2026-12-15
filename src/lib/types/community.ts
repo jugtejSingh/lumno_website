@@ -50,3 +50,18 @@ export type CommunityGroup = {
 	// the viewer's relationship to the group
 	myStatus: 'none' | 'member' | 'requested';
 };
+
+// One person in the "who liked this" modal. Plan: docs/community_post_likes_plan.md, flow 4.
+export type PostLiker = {
+	name: string;
+	slug: string;
+	// when they liked the post, as an ISO date
+	likedAt: string;
+};
+
+// A page of likers, newest first, as GET /community/posts/<id>/likes returns it.
+export type PostLikersPage = {
+	likers: PostLiker[];
+	// true when "Show more" has more to load
+	hasMore: boolean;
+};
