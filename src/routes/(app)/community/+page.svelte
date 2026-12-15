@@ -17,8 +17,8 @@
 
 	const TAG_COLORS = ['plum', 'coral', 'sage', 'citrus'] as const;
 
-	// Real posts from the load. Copied into local state so the like button can still update
-	// the page; likes aren't saved yet.
+	// Real posts from the load. Copied into local state so the like button can update the
+	// heart and count on the page without a reload.
 	let posts = $state<FeedPost[]>(untrack(() => structuredClone(data.posts)));
 
 	// FAKE DATA: groups that exist on the platform, with the viewer's status in each
@@ -111,9 +111,19 @@
 		location: data.therapist.location
 	});
 
-	function toggleLike(post: FeedPost) {
-		post.likedByMe = !post.likedByMe;
-		post.likeCount += post.likedByMe ? 1 : -1;
+	// Sets the heart and moves the count shown on the page with it. LikeButton calls this on a
+	// tap and again on a rollback; it does the saving itself. The count only changes on the
+	// page; a reload shows the loaded count again.
+	function setLikeOnPage(post: FeedPost, liked: boolean) {
+		if (post.likedByMe === liked) {
+			return;
+		}
+		post.likedByMe = liked;
+		if (liked) {
+			post.likeCount += 1;
+		} else {
+			post.likeCount -= 1;
+		}
 	}
 </script>
 
@@ -151,12 +161,10 @@
 			</Button>
 		</div>
 
-		<div class="preview-note">Likes aren't saved yet.</div>
-
 		{#each posts as post (post.id)}
 			<PostCard
 				{post}
-				onlike={() => toggleLike(post)}
+				onlikechange={(liked) => setLikeOnPage(post, liked)}
 				oncomment={() => toast('Comments are coming soon')}
 			/>
 		{:else}
@@ -295,12 +303,6 @@
 		flex-wrap: wrap;
 		justify-content: center;
 		padding: 0 16px;
-	}
-
-	.preview-note {
-		font-size: 12px;
-		color: var(--text-muted);
-		text-align: center;
 	}
 
 	.empty {

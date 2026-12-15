@@ -19,10 +19,21 @@
       Plan: `docs/community_post_likes_plan.md` (revision 4)
   - [ ] Flow 1: like and unlike
     - [x] Database: skipped (no change needed)
-    - [ ] Backend: written (cut back from the bigger version); review done, waiting for you to pick items:
-          `docs/community_post_likes_backend_review.md`; integration tests not run yet
-          (local test DB unreachable)
-    - [ ] Frontend: the Like button saves likes
+    - [x] Backend: committed (`9be633a`). Review items in
+          `docs/community_post_likes_backend_review.md` still to pick; integration tests not
+          run yet (local test DB unreachable)
+    - [ ] Frontend: the Like button saves likes (option A). Written; review logged in the plan
+          ("Reviews" → "Flow 1 frontend review"): 1 bug, 1 risk, 2 nits, none fixed yet
+    - [ ] Follow-up: FB/IG-style rollback, expired session → `/login`, review nits 3 and 4,
+          10/min limit. Written; review logged in the plan ("Follow-up review"): 1 bug,
+          1 risk, 3 nits, none fixed yet
+    - [ ] Switch likes to form actions (endpoint + browser client removed). Approved
+      - [ ] Backend: `setPostLike` + `like`/`unlike` actions, tests pointed at the actions.
+            Written; review logged in the plan ("Form actions backend review"): no bugs,
+            2 risks for the frontend stage, 1 for flows 2–3, 4 nits
+      - [ ] Frontend: `LikeButton` with `use:enhance`; endpoint and `communityLikesClient.ts`
+            deleted. Written; review logged in the plan ("Form actions frontend review"):
+            no bugs, 2 risks, 3 nits. Nit 4 (prettier) fixed; no-JS, item 3 (site-wide limit toast) and doc items dropped (your call)
   - [ ] Flow 2: like count
   - [ ] Flow 3: the heart remembers you liked it after a reload
   - [ ] Flow 4: "who liked this" modal for the post's owner
@@ -61,6 +72,10 @@
   - [ ] Tests for the whole plan, once every flow is committed (each flow's "Tests for later")
 
 ## Up next
+
+- [ ] Likes: your own posts show a Like button, because `isMine` is always `false` in
+      `src/routes/(app)/community/+page.server.ts`. Clicking it gets a 400 and a toast. Fix by
+      sending the real `isMine` from the load (or, on the page, compare the author's slug with yours)
 
 - [ ] "Add client" doesn't check the email's format on the server, only that it isn't empty
       (`src/routes/(app)/clients/+page.server.ts`). Found in the E1 review (item 8)

@@ -3,6 +3,7 @@
 	import { mediaKindLabel } from '$lib/communityMedia';
 	import PostHeader from '$lib/components/Community/PostHeader.svelte';
 	import PostText from '$lib/components/Community/PostText.svelte';
+	import LikeButton from '$lib/components/Community/LikeButton.svelte';
 	import type { FeedPost } from '$lib/types/community';
 
 	// Full-screen view of a post's photos and videos. The media is on the left, with arrows,
@@ -16,13 +17,14 @@
 		post,
 		startIndex,
 		onclose,
-		onlike
+		onlikechange
 	}: {
 		post: FeedPost;
 		// the item that was clicked in the feed
 		startIndex: number;
 		onclose: () => void;
-		onlike?: () => void;
+		// the heart was set to `liked` (a tap, or a rollback after a failed save)
+		onlikechange: (liked: boolean) => void;
 	} = $props();
 
 	// How far a finger has to move sideways before it counts as a swipe.
@@ -464,14 +466,7 @@
 			{/if}
 
 			<div class="actions">
-				<button
-					type="button"
-					class:liked={post.likedByMe}
-					aria-pressed={post.likedByMe}
-					onclick={onlike}
-				>
-					<span aria-hidden="true">{post.likedByMe ? '♥' : '♡'}</span> Like
-				</button>
+				<LikeButton postId={post.id} liked={post.likedByMe} {onlikechange} />
 			</div>
 
 			<section class="comments" aria-label="Comments">
@@ -647,8 +642,7 @@
 
 	.nav-button:focus-visible,
 	.dot:focus-visible,
-	.close-button:focus-visible,
-	.actions button:focus-visible {
+	.close-button:focus-visible {
 		outline: none;
 		box-shadow: var(--shadow-focus);
 	}
@@ -677,31 +671,6 @@
 		border-top: 1px solid var(--border-subtle);
 		border-bottom: 1px solid var(--border-subtle);
 		padding: 4px 0;
-	}
-
-	.actions button {
-		flex: 1;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 6px;
-		border: none;
-		background: transparent;
-		padding: 10px 12px;
-		border-radius: var(--radius-md);
-		font-family: var(--font-body);
-		font-size: 14px;
-		font-weight: 600;
-		color: var(--text-secondary);
-		cursor: pointer;
-	}
-
-	.actions button:hover {
-		background: var(--surface-sunken);
-	}
-
-	.actions button.liked {
-		color: var(--coral-600);
 	}
 
 	.comments {

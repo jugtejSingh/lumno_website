@@ -57,11 +57,11 @@ export const communityPostRatelimit = new Ratelimit({
 	prefix: 'ratelimit:community-post'
 });
 
-// Community post likes and unlikes together, keyed by therapist id. Far more than a person
-// clicks; stops a script flipping likes over and over.
+// Community post likes and unlikes together: 10 a minute, keyed by therapist id. Stops a
+// script (or fast tapping) flipping likes over and over.
 export const communityLikeRatelimit = new Ratelimit({
 	redis,
-	limiter: Ratelimit.slidingWindow(15, '60 s'),
+	limiter: Ratelimit.slidingWindow(10, '60 s'),
 	prefix: 'ratelimit:community-like'
 });
 

@@ -1,5 +1,7 @@
-import type { PageServerLoad } from './$types';
+import { fail } from '@sveltejs/kit';
+import type { Actions, PageServerLoad, RequestEvent } from './$types';
 import { listLatestPosts } from '$lib/server/communityPosts';
+import { setPostLike } from '$lib/server/communityLikes';
 import type { FeedPost, LatestPost } from '$lib/types/community';
 
 // LatestPost only carries what the GET returns so far. PostCard needs a full FeedPost, so the
@@ -34,4 +36,37 @@ export const load: PageServerLoad = async ({ parent }) => {
 		posts.push(toFeedPostWithEmptyExtras(latestPost));
 	}
 	return { posts };
+};
+
+// The `postId` field of the like/unlike form, as text ('' when it's missing).
+async function readPostIdField(request: Request): Promise<string> {
+	const formData = await request.formData();
+	const postId = formData.get('postId');
+	if (typeof postId !== 'string') {
+		return '';
+	}
+	return postId;
+}
+
+// Shared body of the like and unlike actions. On failure the page gets `likeMessage` to show.
+async function runLikeAction(event: RequestEvent, liked: boolean) {
+	const therapistId = event.locals.therapistId!;
+	const rawPostId = await readPostIdField(event.request);
+
+	const result = await setPostLike(therapistId, rawPostId, liked);
+	if (!result.ok) {
+		return fail(result.status, { likeMessage: result.message });
+	}
+	return { liked: result.liked };
+}
+
+// Plan: docs/community_post_likes_plan.md, "Switch to form actions". Both are safe to repeat:
+// liking twice or unliking a post you never liked changes nothing.
+export const actions: Actions = {
+	like: async (event) => {
+		return runLikeAction(event, true);
+	},
+	unlike: async (event) => {
+		return runLikeAction(event, false);
+	}
 };

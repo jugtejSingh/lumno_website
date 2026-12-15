@@ -3,16 +3,18 @@
 	import PostHeader from '$lib/components/Community/PostHeader.svelte';
 	import PostText from '$lib/components/Community/PostText.svelte';
 	import MediaViewer from '$lib/components/Community/MediaViewer.svelte';
+	import LikeButton from '$lib/components/Community/LikeButton.svelte';
 	import { mediaKindLabel } from '$lib/communityMedia';
 	import type { FeedPost, LatestPostMedia } from '$lib/types/community';
 
 	let {
 		post,
-		onlike,
+		onlikechange,
 		oncomment
 	}: {
 		post: FeedPost;
-		onlike?: () => void;
+		// the heart was set to `liked` (a tap, or a rollback after a failed save)
+		onlikechange: (liked: boolean) => void;
 		oncomment?: () => void;
 	} = $props();
 
@@ -98,14 +100,7 @@
 		{/if}
 
 		<div class="actions">
-			<button
-				type="button"
-				class:liked={post.likedByMe}
-				aria-pressed={post.likedByMe}
-				onclick={onlike}
-			>
-				<span aria-hidden="true">{post.likedByMe ? '♥' : '♡'}</span> Like
-			</button>
+			<LikeButton postId={post.id} liked={post.likedByMe} {onlikechange} />
 			<button type="button" onclick={oncomment}>
 				<span aria-hidden="true">💬</span> Comment
 			</button>
@@ -114,7 +109,7 @@
 </Card>
 
 {#if viewerStartIndex !== null}
-	<MediaViewer {post} startIndex={viewerStartIndex} onclose={closeViewer} {onlike} />
+	<MediaViewer {post} startIndex={viewerStartIndex} onclose={closeViewer} {onlikechange} />
 {/if}
 
 <style>
@@ -255,9 +250,5 @@
 	.actions button:focus-visible {
 		outline: none;
 		box-shadow: var(--shadow-focus);
-	}
-
-	.actions button.liked {
-		color: var(--coral-600);
 	}
 </style>

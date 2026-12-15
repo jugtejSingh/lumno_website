@@ -1,9 +1,11 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { communityPost, communityPostLike } from '$lib/server/db/community.schema';
+import { isCommunityMember } from '$lib/server/communityMembership';
+import { communityLikeRatelimit } from '$lib/server/rateLimit';
 
 // Liking and unliking community posts. Plan: docs/community_post_likes_plan.md.
-// Authors can't like their own posts; the endpoint checks that, not the database.
+// Authors can't like their own posts; setPostLike checks that, not the database.
 
 export type VisiblePost = {
 	id: number;
@@ -44,6 +46,56 @@ export async function unlikePost(postId: number, therapistId: string): Promise<v
 		.where(
 			and(eq(communityPostLike.postId, postId), eq(communityPostLike.therapistId, therapistId))
 		);
+}
+
+export type SetPostLikeResult =
+	| { ok: true; liked: boolean }
+	| { ok: false; status: 400 | 403 | 404 | 429; message: string };
+
+function refuse(status: 400 | 403 | 404 | 429, message: string): SetPostLikeResult {
+	return { ok: false, status, message };
+}
+
+// Likes (liked = true) or unlikes (liked = false) a post for this therapist, after every check,
+// in this order: community member (403), valid post id (400), visible post (404), not your own
+// post, like only (400), rate limit (429). Likes and unlikes share one rate limit per therapist.
+// Used by the `like` and `unlike` form actions on /community.
+export async function setPostLike(
+	therapistId: string,
+	rawPostId: string,
+	liked: boolean
+): Promise<SetPostLikeResult> {
+	const isMember = await isCommunityMember(therapistId);
+	if (!isMember) {
+		return refuse(403, 'Join the community first');
+	}
+
+	const postId = parsePostId(rawPostId);
+	if (postId === null) {
+		return refuse(400, 'Invalid post id');
+	}
+
+	const post = await findVisiblePost(postId);
+	if (post === null) {
+		return refuse(404, 'Post not found');
+	}
+
+	const isOwnPost = post.authorTherapistId === therapistId;
+	if (liked && isOwnPost) {
+		return refuse(400, "You can't like your own post");
+	}
+
+	const { success: underRateLimit } = await communityLikeRatelimit.limit(therapistId);
+	if (!underRateLimit) {
+		return refuse(429, "You're liking posts too quickly. Please wait a minute and try again.");
+	}
+
+	if (liked) {
+		await likePost(post.id, therapistId);
+	} else {
+		await unlikePost(post.id, therapistId);
+	}
+	return { ok: true, liked };
 }
 
 // A post id from a URL, or null when it isn't a positive whole number.
