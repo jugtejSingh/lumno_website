@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Button from '../utils/Button.svelte';
 	import HeroCollapse from './HeroCollapse.svelte';
+	import InvitedClientHint from './InvitedClientHint.svelte';
 
 	const facts = [
 		'Free for up to 10 clients',
@@ -23,6 +24,7 @@
 			<Button href="/login?tab=register" variant="primary" size="lg">Start free</Button>
 			<Button href="/pricing" variant="secondary" size="lg">See pricing</Button>
 		</div>
+		<InvitedClientHint />
 		<ul class="facts">
 			{#each facts as fact (fact)}
 				<li>{fact}</li>

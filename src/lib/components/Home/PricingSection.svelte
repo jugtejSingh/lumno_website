@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Button from '../utils/Button.svelte';
 	import FreeReceipt from './FreeReceipt.svelte';
+	import InvitedClientHint from './InvitedClientHint.svelte';
 </script>
 
 <section id="pricing" class="pricing">
@@ -14,6 +15,7 @@
 				<Button href="/login?tab=register" variant="primary" size="lg"
 					>Start now, free forever</Button
 				>
+				<InvitedClientHint />
 			</div>
 			<p class="plans-link">
 				Need more clients or AI help? <a href="/pricing">See plans</a>

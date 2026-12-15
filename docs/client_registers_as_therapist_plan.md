@@ -854,6 +854,78 @@ Added after talking through the **Log in** tab (15 Dec 2026), both approved:
   answer the question first. The cookie survives that step, so after "I'm a practitioner" the
   layout still sends them to `/pricing`. I'll check this while building the backend.
 
+## 5e. Flow 5 in detail (P2): homepage wording for invited clients
+
+(15 Dec 2026. The idea is under **P2** in section 4.)
+
+### Goal
+
+- A small line under the homepage sign-up buttons, telling invited clients to use their invite
+  email instead.
+- Frontend only.
+
+### What's there today
+
+- Homepage sign-up buttons, all going to `/login?tab=register`:
+  - `Home/Hero.svelte:23` "Start free"
+  - `Home/PricingSection.svelte:14` "Start now, free forever"
+  - `Home/CtaBand.svelte:8` "Get started"
+- Nav (`utils/Nav.svelte`): already has "Client login" on desktop and mobile, so P2's nav half is
+  already done. The nav "Get started for free" button has no room for a line under it.
+
+### Questions for you
+
+1. **Wording.** My suggestion: "Invited by your practitioner? Use the button in your invite
+   email." plus a "Client login" link after it for people who've already joined. OK, or other
+   wording?
+2. **Which buttons?** All three homepage buttons (recommended), or only the Hero?
+3. **The `/pricing` page "Get started" buttons:** leave them alone? (Recommended: that page is
+   for practitioners buying a plan, and the "Who are you?" question is already skipped there.)
+
+### Your answers (15 Dec 2026)
+
+- 1 the suggested wording; 2 all three homepage buttons; 3 `/pricing` left alone. Nav unchanged.
+  Option A.
+
+### Options
+
+- **A. One small `InvitedClientHint.svelte` component, used under all three buttons.**
+  (Recommended)
+  - Pros: one wording in one place; every entry point covered.
+  - Cons: the same line three times on one page.
+- **B. Only under the Hero button.**
+  - Pros: least clutter.
+  - Cons: people who scroll down and click the lower buttons don't see it. P1's cards still
+    catch them.
+- **C. Write the line inline in each of the three files.**
+  - Cons: three copies of the wording to keep in sync. No real pro over A.
+
+### Stages
+
+- Database: skipped.
+- Backend: skipped.
+- Frontend: the new component, used in the three homepage files.
+
+### Frontend changes (option A)
+
+- New `src/lib/components/Home/InvitedClientHint.svelte`: one small muted line with the wording
+  and a "Client login" link to `/login/client`. Centred or left-aligned to match the section
+  it's in (the Hero and Pricing switch to centred on mobile).
+- `Hero.svelte`, `PricingSection.svelte`, `CtaBand.svelte`: add `<InvitedClientHint />` under the
+  button.
+
+### Tests for later
+
+- None worth writing: static text. A quick look in the browser covers it.
+
+### Decisions I'd be making on your behalf
+
+- The component name, font size and colour (muted, like the Hero's facts line).
+
+### Risks
+
+- None in code. People who don't read won't read this either; that's why P1 does the real work.
+
 ## 6. Decisions I'd be making on your behalf, and risks
 
 - **Security (R1):** the email is only marked verified after better-auth has accepted the
@@ -1105,3 +1177,94 @@ changed from it.
 6. The double submit of "I'm a practitioner"; a logged-out POST to both actions; `from=login` vs
    `register` for a client-only Google account; the pricing cookie surviving callback → question
    → `/dashboard`; a client-only login opening `/dashboard` and landing on `/portal`.
+
+### Flow 4 frontend review (15 Dec 2026)
+
+Reviewed: `WhoAreYou.svelte` (new), `GoogleSignIn.svelte`, `login/+page.svelte`, the new
+`login/who-are-you/+page.svelte`, `login/client/+page.svelte` and `pricing/+page.svelte`. Nothing
+has been changed from it.
+
+**Verdict:** nothing high-severity.
+- On Register, the form and Google button only appear after "I'm a practitioner" (or with
+  `?as=practitioner`).
+- Switching tabs keeps the answer. After a failed sign-up the form stays open with its error.
+- The cards post to `?/practitioner` / `?/invited`, with or without JS.
+- `from` reaches the server from both tabs, and the client page sends none.
+- Both pricing paths open the form directly.
+
+**For this flow, now (pick any)**
+
+1. **Low. Both cards can be clicked during one submit.** `WhoAreYou.svelte:43-60` with
+   `enhance.ts:30-41`. Only the clicked button is disabled while it's sending. Someone who clicks
+   "I'm a practitioner" and then "My practitioner invited me" runs both actions. "Invited" may not
+   see the new practice yet and redirects to `/login/client?invited=1`, and whichever finishes
+   last wins, so a new practitioner can end up on the client login. **Suggested:** disable both
+   cards while the form is busy.
+2. **Low (wording).** `login/+page.svelte:63`. "Your practitioner has already set up your
+   account" isn't true: they have no login yet, and might try the client login with a password
+   they never set. **Suggested:** "Your practitioner sends you an invite to join."
+3. **Nit.** `login/who-are-you/+page.svelte:15`. The subtitle "Who are you? So we can take you to
+   the right place" reads awkwardly, and here the question is only in the subtitle (on `/login`
+   it's the title).
+4. **Nit (accessibility).** `WhoAreYou.svelte:42`. The two cards aren't grouped under the
+   question (`role="group"` + `aria-labelledby`), so screen readers hear two buttons without
+   "Who are you?". `LoginLayout`'s title is a `div` (true before this flow too), so the new page
+   has no heading.
+5. **Nit (readability).** `login/+page.svelte:136,171`. The "Back" buttons reuse the
+   `.other-role` class, named for the "Client? Log in here" line.
+
+**Already the case before this flow (not new)**
+
+6. After a successful sign-up, the redirect to `/login?checkEmail=1` keeps the filled form under
+   the "Check your email" banner.
+7. A sign-up error also shows in the Log in tab's form, because both read `form.message`.
+
+**Handled by later flows**
+
+8. Homepage and nav links still go to the cards, without `as=practitioner`. That's intended; P2
+   adds the homepage wording.
+
+### Flow 5 frontend review (15 Dec 2026)
+
+Reviewed: `InvitedClientHint.svelte` (new), and its use in `Hero.svelte`, `PricingSection.svelte`
+and `CtaBand.svelte`. Nothing has been changed from it.
+
+**Verdict:** nothing high-severity. The link goes to `/login/client` (exists). Text alignment
+follows each section (left, centred on mobile, centred in the CTA band). Muted text contrast is
+fine: `--text-secondary` is 6.6–7.3:1 on all three backgrounds. Wording is conditional ("Invited
+by…?"), so it doesn't mislead people who weren't invited. An expired invite is already explained
+on the invite page ("Ask your practitioner to resend it").
+
+**For this flow, now (pick any)**
+
+1. **Low (contrast).** `InvitedClientHint.svelte:18-21`. The "Client login" link
+   (`--text-link`, #B8560B) is 14px bold, so it needs 4.5:1. It gets 4.1–4.4:1 on the Hero and
+   CTA band gradient (`--beige-200`/`--beige-300`). It only passes on Pricing (4.56:1).
+   **Suggested:** use `--text-link-hover` (#8F4208, about 6.1:1) for this link, or make it bigger.
+2. **Low (accessibility).** `InvitedClientHint.svelte:18-21`. The link is told apart from the
+   text around it by colour only: `base.css` removes underlines, and amber against
+   `--text-secondary` is 1.6:1 (WCAG 1.4.1 asks for 3:1 or another cue). Bold helps a bit.
+   **Suggested:** `text-decoration: underline` on the link. `.plans-link` and the login
+   `.other-role` links use the same pattern, but that was already the case.
+3. **Low (wording).** `InvitedClientHint.svelte:6-7`. The bold "Client login" link draws the eye
+   more than the instruction. An invited client who hasn't joined yet has no account, so they can't
+   log in there. Then the client page footer says "If your account doesn't exist, ask your
+   practitioner to send you an invite", which confuses someone who already has one.
+   **Suggested:** label it "Already joined? Log in". Or link to `/login/client?invited=1` so the
+   Flow 4 banner repeats "tap the button in your invite email". The banner is slightly odd for
+   clients who have already joined, though.
+4. **Nit (layout).** `PricingSection.svelte:18-22`. Two small lines are stacked, the hint
+   (14px, muted) then `.plans-link` (15px, dark), and each ends in a bold amber link. "Client
+   login" and "See plans" read as a pair of similar links, 12px + 18px apart. **Suggested:**
+   optional. Leave it, or add a bit more space above `.plans-link` so the hint clearly belongs to
+   the button.
+5. **Nit (layout).** `Hero.svelte:27`. The hint sits between the buttons and the `.facts` pills
+   (12px above, 18px below), so the practitioner selling points move down. At up to 560px wide
+   the line wraps onto two lines on most screens. Fine as it is. Only listed because the Hero is
+   the first thing people see.
+
+**Handled by later flows / not this flow**
+
+6. People who don't read the hint still reach `/login?tab=register`. P1 (Flow 4) catches them
+   there, P3 warns at sign-up and P4 adds the line to the invite email. Nothing to do here.
+7. `Hero.svelte:191` blank line before `</style>`: this was already the case (prettier), not new.

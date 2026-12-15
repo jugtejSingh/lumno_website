@@ -51,8 +51,11 @@
           `pending_plan`. Written; review logged (section 7); review items 1 and 2
           fixed, destination helpers simplified
     - [x] Frontend: "Who are you?" cards on `/login` and the new page, `?as=practitioner`,
-          client-login banner, Google `from` field. Written; review agent running
-  - [ ] Flow 5 (P2): homepage wording for invited clients
+          client-login banner, Google `from` field. Written; review logged (section 7)
+  - [ ] Flow 5 (P2): homepage wording for invited clients. Planned in section 5e, approved
+    - [x] Database and backend: skipped (no change)
+    - [x] Frontend: `InvitedClientHint` line under the three homepage sign-up buttons. Written;
+          review logged (section 7)
   - [ ] Flow 6: invite page points Google-only accounts to "Continue with Google"
   - [ ] End of feature: you review every flow's findings (section 7 of the plan)
   - [ ] Tests for the whole plan, once every flow is committed (each flow's "Tests for later")
