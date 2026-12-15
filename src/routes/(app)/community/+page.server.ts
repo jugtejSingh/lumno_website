@@ -2,11 +2,13 @@ import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 import { listLatestPosts } from '$lib/server/communityPosts';
 import { setPostLike } from '$lib/server/communityLikes';
+import { countLikesByPostId } from '$lib/server/communityLikeCounts';
 import type { FeedPost, LatestPost } from '$lib/types/community';
 
 // LatestPost only carries what the GET returns so far. PostCard needs a full FeedPost, so the
-// parts that aren't built yet (author line, edits, likes, comments) get empty values.
-function toFeedPostWithEmptyExtras(post: LatestPost): FeedPost {
+// like count is added here, and the parts that aren't built yet (author line, edits, likedByMe,
+// comments) get empty values.
+function toFeedPost(post: LatestPost, likeCount: number): FeedPost {
 	return {
 		id: post.id,
 		author: {
@@ -18,7 +20,7 @@ function toFeedPostWithEmptyExtras(post: LatestPost): FeedPost {
 		media: post.media,
 		createdAt: post.createdAt,
 		edited: false,
-		likeCount: 0,
+		likeCount,
 		likedByMe: false,
 		commentCount: 0,
 		isMine: false
@@ -31,9 +33,16 @@ export const load: PageServerLoad = async ({ parent }) => {
 
 	const latestPosts = await listLatestPosts();
 
+	const postIds: number[] = [];
+	for (const latestPost of latestPosts) {
+		postIds.push(latestPost.id);
+	}
+	const likeCountByPostId = await countLikesByPostId(postIds);
+
 	const posts: FeedPost[] = [];
 	for (const latestPost of latestPosts) {
-		posts.push(toFeedPostWithEmptyExtras(latestPost));
+		const likeCount = likeCountByPostId.get(latestPost.id) ?? 0;
+		posts.push(toFeedPost(latestPost, likeCount));
 	}
 	return { posts };
 };

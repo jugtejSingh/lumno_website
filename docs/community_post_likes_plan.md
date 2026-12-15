@@ -9,8 +9,8 @@ git history if we want to reuse ideas from them.
 
 | # | Flow | Status |
 | - | ---- | ------ |
-| 1 | **Like and unlike** a post | Backend committed; frontend written |
-| 2 | **Like count** | Not started; planned when we get to it |
+| 1 | **Like and unlike** a post | Committed (`d11e717`) |
+| 2 | **Like count** | Backend written, review below |
 | 3 | **The heart remembers you liked it** after a reload | Not started |
 | 4 | **"Who liked this" modal** for the post's owner | Not started |
 
@@ -181,6 +181,55 @@ the heart wrong" bug stays (the rollback rule doesn't change). It's still yours 
 - With no `likedByMe` yet, the heart starts empty after a reload, even on posts you liked.
   Clicking it then sends a like again, which does nothing harmful (the endpoint is
   idempotent). Flow 3 fixes this.
+
+## Flow 2: like count (approved 2026-12-15)
+
+### Goal
+
+Every post in the feed shows its real like count from `community_post_like`, on everyone's
+posts, not only the ones you tapped. Today the load always sends `likeCount: 0`
+(`community/+page.server.ts:21`), so only your own taps move it.
+
+### Questions for you
+
+1. ~~Who sees the count?~~ Answered: every community member, on every post.
+2. ~~Display?~~ Answered: keep `♥ 3`, so no frontend stage.
+- Your note: liking a post you already like does nothing (already true on the server:
+  `onConflictDoNothing`). A full heart means liked, an empty one unliked (flow 3).
+
+### Options
+
+- **A. A separate count query, merged in the load (recommended).** New
+  `countLikesByPostId(postIds)`: one `select post_id, count(*) … where post_id in (…) group by
+  post_id`, same pattern as `loadMediaByPostId`. Uses the primary key `(post_id, therapist_id)`.
+  - Pro: no schema change, `LatestPost` and `GET /community/posts` don't change. 1 extra query.
+  - Con: counts are read on every feed load (fine at 20 posts).
+- **B. A count subquery inside `listLatestPosts`.**
+  - Pro: no extra round trip.
+  - Con: `LatestPost` grows, so `GET /community/posts` and `createPost` change too.
+- **C. A stored `like_count` column on `community_post`.**
+  - Pro: cheapest reads.
+  - Con: needs a migration and has to be kept in sync on every like and unlike. Too much for now.
+
+### Stages (option A)
+
+| Stage | File | Change |
+| ----- | ---- | ------ |
+| Database | none | Skipped (the primary key already covers counting by post) |
+| Backend | `src/lib/server/communityLikeCounts.ts` (new) | `countLikesByPostId(postIds): Promise<Map<number, number>>`. Its own module so it doesn't import `rateLimit.ts` (backend review item 4). Posts with no likes aren't in the map. |
+| | `src/routes/(app)/community/+page.server.ts` | The load collects the post ids, calls `countLikesByPostId`, and passes each post's count into `toFeedPost…` (0 when missing). The function name and comment change, since likes aren't empty any more. |
+| Frontend | none | Skipped: the counts row already shows `♥ N`. |
+
+### Decisions I'd make, and risks
+
+- Likes from deleted therapists are already gone (`on delete cascade`). Blocks aren't built yet,
+  so nobody's likes are hidden.
+- The count is a snapshot from the page load. Other people's new likes show after a reload, not live.
+
+### Tests for later
+
+- The count matches the rows in `community_post_like`; a post with no likes gets 0.
+- A like or unlike changes the count on the next load.
 
 ## Reviews
 
@@ -358,3 +407,25 @@ references to `onlike`, `toggleLike`, `saveLike`, `communityLikesClient` or the 
    changes `post` from its props", and Flow 1's Decisions (line 30-31), stage table (line 46) and
    Backend files (line 53) still describe the `PUT`/`DELETE` endpoint and `+server.ts`.
    - Fix: update those lines to the form actions, or mark them as replaced by "Switch to form actions".
+
+### Flow 2 backend review (2026-12-15)
+
+Scope: `communityLikeCounts.ts` (new), the load in `community/+page.server.ts`. No bugs.
+Checked and fine: `count(*)::int` comes back as a JS number; map keys match post ids
+(`mode: 'number'`); empty `postIds` returns early; `groupBy` is valid; the primary key covers the
+query (no migration); deleted and hidden posts are already left out; no `rateLimit` import.
+
+1. **Risk (flow 3), `+page.server.ts:40`: the count and `likedByMe` will come from two separate
+   queries.** If you like a post in another tab between the two reads, you get a full heart with a
+   count that doesn't include your like. Very rare, and a reload fixes it.
+   - Fix (flow 3): read `likedByMe` in the same grouped query
+     (`bool_or(therapist_id = $me)` next to `count(*)`).
+2. **Risk (flow 4), `communityLikeCounts.ts:18-25`: every like row is counted, whoever made it.**
+   If flow 4's "who liked this" list leaves people out (therapists who left the community, blocked
+   users later), `♥ N` won't match the number of names.
+   - Fix (flow 4): one rule for which likes count, used in both places.
+   - Question for flow 4: should likes from therapists who lost community membership still
+     count? Today they do.
+3. **Nit (this stage), `communityLikeCounts.ts:21`: `sql<number>` is only a type label.** If
+   `::int` is ever removed, the driver returns a string, and `likeCount += 1` would give `"31"`.
+   - Fix: a comment saying `::int` is needed.

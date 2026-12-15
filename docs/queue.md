@@ -34,7 +34,11 @@
       - [ ] Frontend: `LikeButton` with `use:enhance`; endpoint and `communityLikesClient.ts`
             deleted. Written; review logged in the plan ("Form actions frontend review"):
             no bugs, 2 risks, 3 nits. Nit 4 (prettier) fixed; no-JS, item 3 (site-wide limit toast) and doc items dropped (your call)
-  - [ ] Flow 2: like count
+  - [ ] Flow 2: like count, shown on everyone's posts. Approved
+    - [x] Database: skipped
+    - [ ] Backend: `countLikesByPostId` + the load fills `likeCount`. Written; review logged in the plan ("Flow 2 backend
+          review"): no bugs, 2 risks for flows 3 and 4, 1 nit
+    - [x] Frontend: skipped (`♥ N` already shown)
   - [ ] Flow 3: the heart remembers you liked it after a reload
   - [ ] Flow 4: "who liked this" modal for the post's owner
 
@@ -100,3 +104,4 @@
 - [x] Rewrite global `~/.claude/CLAUDE.md` with the new workflow (plan: `docs/claude_md_workflow_plan.md`)
 - [x] Block `.env` reads in `~/.claude/settings.json`
 - [x] Global `~/.claude/CLAUDE.md`: added "One tiny flow at a time"
+- [x] Global `~/.claude/CLAUDE.md`: no half-done features ship, so don't flag gaps a later flow fills
