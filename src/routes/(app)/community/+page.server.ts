@@ -2,13 +2,13 @@ import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 import { listLatestPosts } from '$lib/server/communityPosts';
 import { setPostLike } from '$lib/server/communityLikes';
-import { countLikesByPostId } from '$lib/server/communityLikeCounts';
+import { countLikesByPostId, type PostLikes } from '$lib/server/communityLikeCounts';
 import type { FeedPost, LatestPost } from '$lib/types/community';
 
 // LatestPost only carries what the GET returns so far. PostCard needs a full FeedPost, so the
-// like count is added here, and the parts that aren't built yet (author line, edits, likedByMe,
-// comments) get empty values.
-function toFeedPost(post: LatestPost, likeCount: number): FeedPost {
+// likes are added here, and the parts that aren't built yet (author line, edits, comments) get
+// empty values.
+function toFeedPost(post: LatestPost, likes: PostLikes): FeedPost {
 	return {
 		id: post.id,
 		author: {
@@ -20,14 +20,17 @@ function toFeedPost(post: LatestPost, likeCount: number): FeedPost {
 		media: post.media,
 		createdAt: post.createdAt,
 		edited: false,
-		likeCount,
-		likedByMe: false,
+		likeCount: likes.likeCount,
+		likedByMe: likes.likedByMe,
 		commentCount: 0,
 		isMine: false
 	};
 }
 
-export const load: PageServerLoad = async ({ parent }) => {
+// For a post nobody has liked yet: no count, empty heart.
+const NO_LIKES: PostLikes = { likeCount: 0, likedByMe: false };
+
+export const load: PageServerLoad = async ({ parent, locals }) => {
 	// wait for the membership redirect in +layout.server.ts before loading any member data
 	await parent();
 
@@ -37,12 +40,13 @@ export const load: PageServerLoad = async ({ parent }) => {
 	for (const latestPost of latestPosts) {
 		postIds.push(latestPost.id);
 	}
-	const likeCountByPostId = await countLikesByPostId(postIds);
+	const viewerTherapistId = locals.therapistId!;
+	const likesByPostId = await countLikesByPostId(postIds, viewerTherapistId);
 
 	const posts: FeedPost[] = [];
 	for (const latestPost of latestPosts) {
-		const likeCount = likeCountByPostId.get(latestPost.id) ?? 0;
-		posts.push(toFeedPost(latestPost, likeCount));
+		const likes = likesByPostId.get(latestPost.id) ?? NO_LIKES;
+		posts.push(toFeedPost(latestPost, likes));
 	}
 	return { posts };
 };

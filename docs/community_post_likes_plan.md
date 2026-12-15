@@ -10,8 +10,8 @@ git history if we want to reuse ideas from them.
 | # | Flow | Status |
 | - | ---- | ------ |
 | 1 | **Like and unlike** a post | Committed (`d11e717`) |
-| 2 | **Like count** | Backend written, review below |
-| 3 | **The heart remembers you liked it** after a reload | Not started |
+| 2 | **Like count** | Committed (`4fea5bf`) |
+| 3 | **The heart remembers you liked it** after a reload | Backend written, review below |
 | 4 | **"Who liked this" modal** for the post's owner | Not started |
 
 Each flow gets its own plan section, stages, review and commit. Later flows aren't designed
@@ -231,6 +231,47 @@ posts, not only the ones you tapped. Today the load always sends `likeCount: 0`
 - The count matches the rows in `community_post_like`; a post with no likes gets 0.
 - A like or unlike changes the count on the next load.
 
+## Flow 3: the heart remembers you liked it (approved 2026-12-15: option A, no rename)
+
+### Goal
+
+After a reload, a post you've liked shows a full heart (♥), and one you haven't shows an empty
+heart (♡). Today the load always sends `likedByMe: false` (`community/+page.server.ts:24`).
+Tapping a full heart unlikes, tapping an empty one likes; liking twice still does nothing.
+
+### Questions for you
+
+- None. The heart already shows ♥ / ♡ from `liked`, so only the load changes. Just pick an option.
+
+### Options
+
+- **A. One query for the count and "liked by me" (recommended).** `countLikesByPostId` becomes
+  `loadLikesByPostId(postIds, viewerTherapistId)`, returning `{ likeCount, likedByMe }` per post:
+  `count(*)` plus `bool_or(therapist_id = <me>)` in the same grouped query.
+  - Pro: the count and the heart always agree (fixes flow 2 review item 1). Still one query.
+  - Con: the function and its file get a slightly broader job, so it's renamed.
+- **B. A second query** for the viewer's own likes on these posts.
+  - Pro: each query is very simple.
+  - Con: an extra round trip, and the count and heart can disagree (flow 2 review item 1).
+
+### Stages (option A)
+
+| Stage | File | Change |
+| ----- | ---- | ------ |
+| Database | none | Skipped (the primary key covers it) |
+| Backend | `src/lib/server/communityLikeCounts.ts` | The existing `countLikesByPostId` (your call: no new function, no rename) takes `viewerTherapistId` too and returns `Map<postId, { likeCount, likedByMe }>`. Posts with no likes aren't in the map. Adds the `::int` comment (flow 2 review nit 3). |
+| | `src/routes/(app)/community/+page.server.ts` | The load passes `locals.therapistId` and fills both `likeCount` and `likedByMe` (0 / false when missing). |
+| Frontend | none | Skipped: `LikeButton` already shows ♥ / ♡ and picks like or unlike from `liked`. |
+
+### Decisions I'd make, and risks
+
+- `isMine` (your own post still shows a Like button) stays in the queue; not part of this flow.
+
+### Tests for later
+
+- A post you liked loads with `likedByMe: true`; others' likes don't set it for you.
+- A post with no likes loads with `likeCount: 0, likedByMe: false`.
+
 ## Reviews
 
 ### Flow 1 frontend review (2026-12-15)
@@ -429,3 +470,19 @@ query (no migration); deleted and hidden posts are already left out; no `rateLim
 3. **Nit (this stage), `communityLikeCounts.ts:21`: `sql<number>` is only a type label.** If
    `::int` is ever removed, the driver returns a string, and `likeCount += 1` would give `"31"`.
    - Fix: a comment saying `::int` is needed.
+
+### Flow 3 backend review (2026-12-15)
+
+Scope: `countLikesByPostId` (now also `likedByMe`) and the load in `community/+page.server.ts`.
+No bugs or risks. Checked and fine: `bool_or` comes back as a JS boolean and is never null; the
+viewer id is a bound parameter; `locals.therapistId` is always set here (hook + `parent()`);
+`NO_LIKES` is copied, never changed; `likedByMe: true` always comes with a count of 1 or more, so
+the count can't go negative; after a reload, a tap on ♥ unlikes (−1) and on ♡ likes (+1).
+
+1. **Nit (this stage, docs), Flow 3 "Options" above: option A still says the function becomes
+   `loadLikesByPostId` and is renamed.** That's out of date; you kept `countLikesByPostId`.
+   - Fix: reword option A and drop the rename con.
+2. **Note (no fix needed now), `community/+page.svelte:22`: `posts` is copied from `data.posts`
+   once.** If something later reloads the page's data while it's open, new counts and hearts
+   won't show. Nothing on `/community` does that today.
+   - Fix (only if a reload is added later): copy `posts` again when `data.posts` changes.
