@@ -179,3 +179,13 @@ reactivity, `use:enhance` with an argument in a keyed each.
 No findings. `DELETE … WHERE id AND commenter_id RETURNING id` can't touch someone else's row; no
 unused imports left; the action and `PostComments.svelte` still match. This also settles flow 2
 backend nit 2 (a second delete now gets 404).
+
+### Fixes picked (2026-12-17)
+
+You picked: flow 2 frontend bugs 1 and 2 (Delete button layout) and flow 1 backend bug 1 (NUL in
+a comment → refuse with 400 before the rate limit). Everything else stays logged, not fixed.
+
+### Picked fixes review (2026-12-17)
+
+No findings. NUL check runs after trim and before the rate limit and its message reaches the box;
+Delete button no longer stretches; its 13px now wins over `.link-button`.

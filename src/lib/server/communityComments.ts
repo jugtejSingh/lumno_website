@@ -16,13 +16,18 @@ export type AddCommentResult =
 	| { ok: true; comment: PostComment }
 	| { ok: false; status: 400 | 403 | 404 | 429; message: string };
 
+// Postgres text columns reject NUL, which would otherwise surface as a 500
+function containsNulCharacter(text: string): boolean {
+	return text.includes('\u0000');
+}
+
 function refuse(status: 400 | 403 | 404 | 429, message: string): AddCommentResult {
 	return { ok: false, status, message };
 }
 
 // Saves a top-level comment, after every check, in this order: community member (403), valid
-// post id (400), visible post (404), body 1 to 2000 characters once trimmed (400), rate limit
-// (429). Used by the `comment` form action on /community.
+// post id (400), visible post (404), body 1 to 2000 characters once trimmed (400), no NUL character
+// (400), rate limit (429). Used by the `comment` form action on /community.
 export async function addComment(
 	therapistId: string,
 	rawPostId: string,
@@ -49,6 +54,9 @@ export async function addComment(
 	}
 	if (body.length > MAX_COMMENT_LENGTH) {
 		return refuse(400, `Comments can be at most ${MAX_COMMENT_LENGTH} characters`);
+	}
+	if (containsNulCharacter(body)) {
+		return refuse(400, "Your comment contains a character that can't be saved");
 	}
 
 	const { success: underRateLimit } = await communityCommentRatelimit.limit(therapistId);

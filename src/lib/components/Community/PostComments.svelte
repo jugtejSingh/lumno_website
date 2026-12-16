@@ -301,15 +301,7 @@
 
 	.delete-form {
 		margin-top: 2px;
-	}
-
-	.delete-button {
-		font-size: 13px;
-	}
-
-	.delete-button:disabled {
-		opacity: 0.5;
-		cursor: default;
+		align-items: flex-start;
 	}
 
 	.status {
@@ -326,5 +318,14 @@
 		color: var(--coral-600);
 		font-weight: 600;
 		cursor: pointer;
+	}
+
+	.delete-button {
+		font-size: 13px;
+	}
+
+	.delete-button:disabled {
+		opacity: 0.5;
+		cursor: default;
 	}
 </style>
