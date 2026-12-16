@@ -14,6 +14,7 @@
 	let { postId }: { postId: number } = $props();
 
 	const FALLBACK_ERROR_MESSAGE = "Couldn't post your comment. Please try again.";
+	const DELETE_FALLBACK_ERROR_MESSAGE = "Couldn't delete your comment. Please try again.";
 
 	let comments = $state<PostComment[]>([]);
 	let loading = $state(true);
@@ -23,6 +24,11 @@
 	let submitting = $state(false);
 	// Shown under this box only, so a failed comment never shows on other posts' boxes.
 	let errorMessage = $state('');
+
+	// One delete at a time is enough: the id being deleted, and the one failed delete's message
+	// (shown under that comment only).
+	let deletingCommentId = $state<number | null>(null);
+	let deleteError = $state<{ commentId: number; message: string } | null>(null);
 
 	// Any failure (network, server error, or an expired session sending back the login page
 	// instead of JSON) shows "Try again".
@@ -45,14 +51,17 @@
 
 	onMount(loadComments);
 
-	function readFailureMessage(result: ActionResult): string {
+	function readFailureMessage(
+		result: ActionResult,
+		fallbackMessage: string = FALLBACK_ERROR_MESSAGE
+	): string {
 		if (result.type === 'failure') {
 			const commentMessage = result.data?.commentMessage;
 			if (typeof commentMessage === 'string' && commentMessage !== '') {
 				return commentMessage;
 			}
 		}
-		return FALLBACK_ERROR_MESSAGE;
+		return fallbackMessage;
 	}
 
 	const postCommentWithoutReload: SubmitFunction = () => {
@@ -82,6 +91,39 @@
 			errorMessage = readFailureMessage(result);
 		};
 	};
+
+	function deleteCommentWithoutReload(commentId: number): SubmitFunction {
+		return ({ cancel }) => {
+			if (!confirm('Delete this comment?')) {
+				cancel();
+				return;
+			}
+
+			deletingCommentId = commentId;
+			deleteError = null;
+
+			return async ({ result }) => {
+				deletingCommentId = null;
+
+				// No update() on success: it would reload the whole feed.
+				if (result.type === 'success') {
+					comments = comments.filter((comment) => comment.id !== commentId);
+					return;
+				}
+
+				if (result.type === 'redirect') {
+					await applyAction(result);
+					return;
+				}
+
+				// the comment stays in the list
+				deleteError = {
+					commentId,
+					message: readFailureMessage(result, DELETE_FALLBACK_ERROR_MESSAGE)
+				};
+			};
+		};
+	}
 </script>
 
 <div class="comments">
@@ -117,6 +159,24 @@
 							>
 						</div>
 						<p class="comment-body">{comment.body}</p>
+						{#if comment.isMine}
+							<form
+								class="delete-form"
+								method="POST"
+								action="/community?/deleteComment"
+								use:enhance={deleteCommentWithoutReload(comment.id)}
+							>
+								<input type="hidden" name="commentId" value={comment.id} />
+								<button
+									type="submit"
+									class="link-button delete-button"
+									disabled={deletingCommentId === comment.id}>Delete</button
+								>
+							</form>
+							{#if deleteError?.commentId === comment.id}
+								<p class="error" role="alert">{deleteError.message}</p>
+							{/if}
+						{/if}
 					</div>
 				</li>
 			{/each}
@@ -237,6 +297,19 @@
 		color: var(--text-primary);
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
+	}
+
+	.delete-form {
+		margin-top: 2px;
+	}
+
+	.delete-button {
+		font-size: 13px;
+	}
+
+	.delete-button:disabled {
+		opacity: 0.5;
+		cursor: default;
 	}
 
 	.status {

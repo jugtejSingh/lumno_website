@@ -74,4 +74,6 @@ export type PostComment = {
 	body: string;
 	// when it was written, as an ISO date
 	createdAt: string;
+	// true when the viewer wrote it, so the page can offer Delete
+	isMine: boolean;
 };

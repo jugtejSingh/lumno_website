@@ -21,6 +21,6 @@ export const GET: RequestHandler = async ({ locals, params }) => {
 		error(404, 'Post not found');
 	}
 
-	const comments = await listComments(post.id);
+	const comments = await listComments(post.id, therapistId);
 	return json(comments);
 };

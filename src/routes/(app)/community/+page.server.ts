@@ -2,7 +2,7 @@ import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 import { listLatestPosts } from '$lib/server/communityPosts';
 import { setPostLike } from '$lib/server/communityLikes';
-import { addComment } from '$lib/server/communityComments';
+import { addComment, deleteComment } from '$lib/server/communityComments';
 import { countLikesByPostId, type PostLikes } from '$lib/server/communityLikeCounts';
 import type { FeedPost, LatestPost } from '$lib/types/community';
 
@@ -108,5 +108,18 @@ export const actions: Actions = {
 			return fail(result.status, { commentMessage: result.message });
 		}
 		return { comment: result.comment };
+	},
+	// Plan: docs/community_post_comments_plan.md, flow 2. Deletes your own comment. On failure the
+	// page gets `commentMessage` to show.
+	deleteComment: async (event) => {
+		const therapistId = event.locals.therapistId!;
+		const formData = await event.request.formData();
+		const rawCommentId = readTextField(formData, 'commentId');
+
+		const result = await deleteComment(therapistId, rawCommentId);
+		if (!result.ok) {
+			return fail(result.status, { commentMessage: result.message });
+		}
+		return { deleted: true };
 	}
 };

@@ -13,8 +13,8 @@ database stage is likely skipped in most flows.
 
 | # | Flow |
 | - | ---- |
-| 1 | **Write a comment and see the post's comments** |
-| 2 | Delete your own comment |
+| 1 | Write a comment and see the post's comments. Committed (`32371b6`) |
+| 2 | **Delete your own comment** |
 | 3 | Replies (one level) |
 | 4 | "Show more" for posts with many comments |
 | 5 | Edit your own comment |
@@ -72,6 +72,46 @@ list without reloading the feed.
   400, 429 doesn't save, success saves one row and returns it.
 - Listing: newest first; deleted and hidden comments are left out; a non-member gets 403.
 
+## Flow 2: delete your own comment (approved 2026-12-16: hard delete)
+
+### Goal
+
+Your own comments get a "Delete" button. After you confirm, the comment disappears from the list
+and stays gone after reopening.
+
+### Your answers (2026-12-16)
+
+- Only your own comments.
+- Ask to confirm first (browser `confirm`).
+- **Hard delete** the row. Soft delete helps nothing here, and replies (flow 3) go with it
+  (`on delete cascade`).
+
+### Stages
+
+| Stage | File | Change |
+| ----- | ---- | ------ |
+| Database | none | Skipped: nothing changes. |
+| Backend | `src/lib/server/communityComments.ts` | `deleteComment(therapistId, rawCommentId)`: member (403) → valid id (400) → one query: `DELETE … WHERE id AND commenter_id = you RETURNING id`; no row → 404 (missing or not yours, same message). No hidden-comment or visible-post check: deleting your own comment is always fine (changed 2026-12-16). Returns `{ ok }` or `{ ok: false, status, message }`. `listComments` takes the viewer's id and adds `isMine` to each comment. |
+| | `src/lib/types/community.ts` | `PostComment` gets `isMine: boolean`. |
+| | `src/routes/(app)/community/+page.server.ts` | `deleteComment` action: reads `commentId`, returns `{ deleted: true }` or `fail(status, { commentMessage })`. The `comment` action returns `isMine: true` on the new comment. |
+| | `posts/[postId]/comments/+server.ts` | Passes the viewer's id to `listComments`. |
+| Frontend | `src/lib/components/Community/PostComments.svelte` | On your own comments, a small "Delete" form (hidden `commentId`) posting to `/community?/deleteComment`. Asks to confirm first; on success removes the comment from the list; on failure shows the message under that comment. |
+
+### Decisions I'd make, and risks
+
+- No rate limit on deleting: you can only delete your own comments, and each only once.
+- Deleting the row also deletes its likes, replies and any **reports** on it (all `on delete
+  cascade`). So someone can wipe a report by deleting the reported comment. Fine for now; revisit
+  when reports are built.
+- The `deleted_at` column stays (no schema change) but comments never set it.
+- A comment's id is never parsed from anything but the form, using the same rules as `parsePostId`.
+
+### Tests for later
+
+- Deleting your own comment removes the row and it's gone from the list; someone else's comment or
+  a missing one gives 404; your own hidden comment, or one on a hidden post, can still be deleted; a bad id gives 400; a non-member gets 403.
+- `isMine` is true only on your own comments.
+
 ## Reviews
 
 ### Flow 1 backend review (2026-12-16)
@@ -105,3 +145,37 @@ props, phone layout, `aria-expanded`; nothing else used `oncomment`.
    comment (the component unmounts). Accept, or keep the draft in `PostCard`.
 3. **Nit (this stage), `PostComments.svelte:172`:** 14px text makes iPhone Safari zoom in on focus.
    Same as the post composer and shared `Textarea` today, so a repo-wide choice.
+
+### Flow 2 backend review (2026-12-16)
+
+No bugs or security holes. Checked: check order and the same 404 message for all three cases,
+`parsePostId` against the bigint id column, ownership compare, auth on actions (`hooks.server.ts`)
+plus the membership check, `isMine` in both places, `deleted_at` never set (harmless).
+
+1. **Risk (frontend stage):** a failed delete returns `commentMessage`, the same key as posting.
+   The frontend must handle it inside the delete form's own `use:enhance`, remove the comment by
+   the id it sent, and show the error under that comment only. (Already what the plan says.)
+2. **Nit (this stage), `communityComments.ts:167`:** two deletes of the same comment at once both
+   return ok. Nothing is lost; leave it.
+
+### Flow 2 frontend review (2026-12-16)
+
+Two layout bugs, two nits, all this stage, all in `PostComments.svelte`. Nothing loses data.
+Checked and fine: confirm/cancel, `deletingCommentId` reset on every path, removal by the sent id
+without `update()`, redirect, error only under that comment, no stale errors, `filter` + `unshift`
+reactivity, `use:enhance` with an argument in a keyed each.
+
+1. **Bug, lines 163-175 and `form {}` at 208:** the shared `form { flex-direction: column }`
+   stretches the Delete button across the whole line, so tapping anywhere under your comment
+   starts a delete (the confirm catches it). Fix: `align-items: flex-start` on `.delete-form`.
+2. **Bug, lines 307-309 vs 321-329:** the 13px size never applies; `.link-button { font: inherit }`
+   comes later and wins. Fix: move `.delete-button` below `.link-button`.
+3. **Nit, lines 170-173:** every Delete button is just "Delete" to a screen reader. Fix: an
+   `aria-label` naming the comment's time.
+4. **Nit, line 170:** about 17px tall tap target on phones. Fix: `padding: 4px 0`.
+
+### One-query delete review (2026-12-16)
+
+No findings. `DELETE … WHERE id AND commenter_id RETURNING id` can't touch someone else's row; no
+unused imports left; the action and `PostComments.svelte` still match. This also settles flow 2
+backend nit 2 (a second delete now gets 404).

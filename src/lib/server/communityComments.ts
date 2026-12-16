@@ -73,22 +73,27 @@ export async function addComment(
 		name: commenter.name,
 		slug: commenter.slug,
 		body,
-		createdAt: saved.createdAt.toISOString()
+		createdAt: saved.createdAt.toISOString(),
+		isMine: true
 	};
 	return { ok: true, comment };
 }
 
-// A post's comments that aren't deleted or hidden, newest first. The caller checks the post is
-// visible and the viewer is a member.
+// A post's comments that aren't deleted or hidden, newest first, each marked with whether the
+// viewer wrote it. The caller checks the post is visible and the viewer is a member.
 // TODO(blocks): when blocking is built, leave out comments from people the viewer has blocked (and the other way round), the same rule findVisiblePost in communityLikes.ts gets.
-export async function listComments(postId: number): Promise<PostComment[]> {
+export async function listComments(
+	postId: number,
+	viewerTherapistId: string
+): Promise<PostComment[]> {
 	const rows = await db
 		.select({
 			id: communityComment.id,
 			name: user.name,
 			slug: therapist.slug,
 			body: communityComment.body,
-			createdAt: communityComment.createdAt
+			createdAt: communityComment.createdAt,
+			commenterId: communityComment.commenterId
 		})
 		.from(communityComment)
 		.innerJoin(therapist, eq(therapist.id, communityComment.commenterId))
@@ -109,8 +114,48 @@ export async function listComments(postId: number): Promise<PostComment[]> {
 			name: row.name,
 			slug: row.slug,
 			body: row.body,
-			createdAt: row.createdAt.toISOString()
+			createdAt: row.createdAt.toISOString(),
+			isMine: row.commenterId === viewerTherapistId
 		});
 	}
 	return comments;
+}
+
+export type DeleteCommentResult =
+	{ ok: true } | { ok: false; status: 400 | 403 | 404; message: string };
+
+function refuseDelete(status: 400 | 403 | 404, message: string): DeleteCommentResult {
+	return { ok: false, status, message };
+}
+
+// Deletes one of your own comments for good, after every check, in this order: community member
+// (403), valid comment id (400), then one delete that only matches your own comment (404 when it
+// is missing or isn't yours, the same message, so it never reveals other people's comments). No
+// visibility check: you can always remove your own comment, even if it or its post is hidden.
+// Replies, likes and reports on it go with it (on delete cascade). Used by the `deleteComment`
+// form action.
+export async function deleteComment(
+	therapistId: string,
+	rawCommentId: string
+): Promise<DeleteCommentResult> {
+	const isMember = await isCommunityMember(therapistId);
+	if (!isMember) {
+		return refuseDelete(403, 'Join the community first');
+	}
+
+	// comment ids follow the same rules as post ids
+	const commentId = parsePostId(rawCommentId);
+	if (commentId === null) {
+		return refuseDelete(400, 'Invalid comment id');
+	}
+
+	const deletedRows = await db
+		.delete(communityComment)
+		.where(and(eq(communityComment.id, commentId), eq(communityComment.commenterId, therapistId)))
+		.returning({ id: communityComment.id });
+	if (deletedRows.length === 0) {
+		return refuseDelete(404, 'Comment not found');
+	}
+
+	return { ok: true };
 }

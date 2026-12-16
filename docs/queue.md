@@ -15,8 +15,10 @@
   - [ ] Fix H1 (arrow keys lose focus on ‹ ›). Plan: `docs/mixed_media_h1_focus_fix_plan.md`,
         waiting for your approval
 
-- [ ] Community post comments. Plan: `docs/community_post_comments_plan.md`. 5 flows (comment likes, notifications and count dropped for now); flow 1
-      (write a comment and see the post's comments) backend and frontend written, reviews logged in the plan (no bugs in frontend; 1 low bug in backend). Ready for you to try and commit
+- [ ] Community post comments. Plan: `docs/community_post_comments_plan.md`. 5 flows (comment
+      likes, notifications and count dropped for now)
+  - [x] Flow 1: write a comment and see the post's comments. Committed (`32371b6`)
+  - [ ] Flow 2: delete your own comment (hard delete). backend and frontend written, reviews logged in the plan (2 small layout bugs in the Delete button). Delete is now one query (reviewed, no findings). Ready for you to try and commit
 
 - [ ] Community post likes. All 4 flows built and committed (last: `92fbe56`, `c5dfd1f`).
       Plan: `docs/community_post_likes_plan.md`. **Next: steps 1 and 2 below.**
