@@ -162,11 +162,7 @@
 		</div>
 
 		{#each posts as post (post.id)}
-			<PostCard
-				{post}
-				onlikechange={(liked) => setLikeOnPage(post, liked)}
-				oncomment={() => toast('Comments are coming soon')}
-			/>
+			<PostCard {post} onlikechange={(liked) => setLikeOnPage(post, liked)} />
 		{:else}
 			<Card>
 				<div class="empty">No posts yet. Be the first to share something with colleagues.</div>

@@ -5,18 +5,17 @@
 	import MediaViewer from '$lib/components/Community/MediaViewer.svelte';
 	import LikeButton from '$lib/components/Community/LikeButton.svelte';
 	import PostLikesButton from '$lib/components/Community/PostLikesButton.svelte';
+	import PostComments from '$lib/components/Community/PostComments.svelte';
 	import { mediaKindLabel } from '$lib/communityMedia';
 	import type { FeedPost, LatestPostMedia } from '$lib/types/community';
 
 	let {
 		post,
-		onlikechange,
-		oncomment
+		onlikechange
 	}: {
 		post: FeedPost;
 		// the heart was set to `liked` (a tap, or a rollback after a failed save)
 		onlikechange: (liked: boolean) => void;
-		oncomment?: () => void;
 	} = $props();
 
 	// A post has up to 4 items, photos and videos in any mix, shown in one grid in the order
@@ -24,6 +23,13 @@
 	// opens the media viewer at that item.
 	const MAX_TILES = 4;
 	const tiles = $derived(post.media.slice(0, MAX_TILES));
+
+	// the Comment button shows or hides the comments under the post
+	let commentsOpen = $state(false);
+
+	function toggleComments() {
+		commentsOpen = !commentsOpen;
+	}
 
 	// null while the viewer is closed
 	let viewerStartIndex = $state<number | null>(null);
@@ -107,10 +113,14 @@
 			{:else}
 				<LikeButton postId={post.id} liked={post.likedByMe} {onlikechange} />
 			{/if}
-			<button type="button" onclick={oncomment}>
+			<button type="button" onclick={toggleComments} aria-expanded={commentsOpen}>
 				<span aria-hidden="true">💬</span> Comment
 			</button>
 		</div>
+
+		{#if commentsOpen}
+			<PostComments postId={post.id} />
+		{/if}
 	</article>
 </Card>
 

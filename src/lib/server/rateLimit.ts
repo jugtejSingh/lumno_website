@@ -72,3 +72,11 @@ export const communityMediaUploadRatelimit = new Ratelimit({
 	limiter: Ratelimit.fixedWindow(40, '1 h'),
 	prefix: 'ratelimit:community-media-upload'
 });
+
+// Community comments: 10 a minute, keyed by therapist id. Stops a script flooding a post's
+// comments.
+export const communityCommentRatelimit = new Ratelimit({
+	redis,
+	limiter: Ratelimit.slidingWindow(10, '60 s'),
+	prefix: 'ratelimit:community-comment'
+});

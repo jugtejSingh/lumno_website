@@ -2,6 +2,7 @@ import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 import { listLatestPosts } from '$lib/server/communityPosts';
 import { setPostLike } from '$lib/server/communityLikes';
+import { addComment } from '$lib/server/communityComments';
 import { countLikesByPostId, type PostLikes } from '$lib/server/communityLikeCounts';
 import type { FeedPost, LatestPost } from '$lib/types/community';
 
@@ -76,6 +77,15 @@ async function runLikeAction(event: RequestEvent, liked: boolean) {
 	return { liked: result.liked };
 }
 
+// A text field of a submitted form, '' when it's missing.
+function readTextField(formData: FormData, fieldName: string): string {
+	const value = formData.get(fieldName);
+	if (typeof value !== 'string') {
+		return '';
+	}
+	return value;
+}
+
 // Plan: docs/community_post_likes_plan.md, "Switch to form actions". Both are safe to repeat:
 // liking twice or unliking a post you never liked changes nothing.
 export const actions: Actions = {
@@ -84,5 +94,19 @@ export const actions: Actions = {
 	},
 	unlike: async (event) => {
 		return runLikeAction(event, false);
+	},
+	// Plan: docs/community_post_comments_plan.md, flow 1. On failure the page gets
+	// `commentMessage` to show.
+	comment: async (event) => {
+		const therapistId = event.locals.therapistId!;
+		const formData = await event.request.formData();
+		const rawPostId = readTextField(formData, 'postId');
+		const rawBody = readTextField(formData, 'body');
+
+		const result = await addComment(therapistId, rawPostId, rawBody);
+		if (!result.ok) {
+			return fail(result.status, { commentMessage: result.message });
+		}
+		return { comment: result.comment };
 	}
 };

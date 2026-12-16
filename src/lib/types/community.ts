@@ -65,3 +65,13 @@ export type PostLikersPage = {
 	// true when "Show more" has more to load
 	hasMore: boolean;
 };
+
+// One top-level comment under a post. Plan: docs/community_post_comments_plan.md, flow 1.
+export type PostComment = {
+	id: number;
+	name: string;
+	slug: string;
+	body: string;
+	// when it was written, as an ISO date
+	createdAt: string;
+};

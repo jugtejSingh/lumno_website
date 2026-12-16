@@ -15,6 +15,9 @@
   - [ ] Fix H1 (arrow keys lose focus on ‹ ›). Plan: `docs/mixed_media_h1_focus_fix_plan.md`,
         waiting for your approval
 
+- [ ] Community post comments. Plan: `docs/community_post_comments_plan.md`. 5 flows (comment likes, notifications and count dropped for now); flow 1
+      (write a comment and see the post's comments) backend and frontend written, reviews logged in the plan (no bugs in frontend; 1 low bug in backend). Ready for you to try and commit
+
 - [ ] Community post likes. All 4 flows built and committed (last: `92fbe56`, `c5dfd1f`).
       Plan: `docs/community_post_likes_plan.md`. **Next: steps 1 and 2 below.**
   - [x] Flow 1: like and unlike (form actions, `LikeButton`). Committed (`d11e717`)
@@ -62,6 +65,10 @@
 
 ## Up next
 
+- [ ] Community posts: a body with a NUL character (`\u0000`) probably gives a 500 when saved
+      (found in the comments flow 1 backend review). Check and refuse it with 400
+- [ ] Community: liking a comment. Dropped from comments for now (2026-12-16); the
+      `community_comment_like` table already exists
 - [ ] Community: when someone leaves the community (turns it off in Settings), hide their posts
       (and comments, once built) from the feed. Their likes stay (your call, 2026-12-15). Today
       `listLatestPosts` still shows their posts
