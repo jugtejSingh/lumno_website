@@ -26,19 +26,11 @@
 	// Absolute, so the button works on any page, not only /community.
 	const formAction = $derived(liked ? '/community?/unlike' : '/community?/like');
 
-	// The message to show for a failed save: the action's `likeMessage` (own post, too many
-	// likes, post gone), the error's message (e.g. the site-wide rate limit), or the fallback.
 	function readFailureMessage(result: ActionResult): string {
 		if (result.type === 'failure') {
 			const likeMessage = result.data?.likeMessage;
 			if (typeof likeMessage === 'string' && likeMessage !== '') {
 				return likeMessage;
-			}
-		}
-		if (result.type === 'error') {
-			const errorMessage = result.error?.message;
-			if (typeof errorMessage === 'string' && errorMessage !== '') {
-				return errorMessage;
 			}
 		}
 		return FALLBACK_ERROR_MESSAGE;
@@ -63,7 +55,6 @@
 				return;
 			}
 
-			// 'failure' (from fail()) and 'error' (a thrown error, a 500, the site-wide limit)
 			const heartUnchangedSinceTap = liked === likedAfterTap;
 			if (heartUnchangedSinceTap) {
 				onlikechange(likedBeforeTap);
