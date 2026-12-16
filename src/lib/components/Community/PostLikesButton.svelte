@@ -29,12 +29,23 @@
 				return;
 			}
 			const page: PostLikersPage = await response.json();
-			likers.push(...page.likers);
+			addNewLikers(page.likers);
 			hasMore = page.hasMore;
 		} catch {
 			loadFailed = true;
 		} finally {
 			loading = false;
+		}
+	}
+
+	// A new like while the modal is open pushes everyone down one place, so the next page can
+	// repeat a name. Svelte's keyed list throws on a repeated slug, so skip ones already shown.
+	function addNewLikers(pageLikers: PostLiker[]) {
+		const shownSlugs = new Set(likers.map((liker) => liker.slug));
+		for (const liker of pageLikers) {
+			if (!shownSlugs.has(liker.slug)) {
+				likers.push(liker);
+			}
 		}
 	}
 

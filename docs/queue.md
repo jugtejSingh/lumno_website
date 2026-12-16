@@ -15,33 +15,17 @@
   - [ ] Fix H1 (arrow keys lose focus on ‹ ›). Plan: `docs/mixed_media_h1_focus_fix_plan.md`,
         waiting for your approval
 
-- [ ] Community post likes, built as 4 tiny flows, one at a time.
-      Plan: `docs/community_post_likes_plan.md` (revision 4)
-  - [ ] Flow 1: like and unlike
-    - [x] Database: skipped (no change needed)
-    - [x] Backend: committed (`9be633a`). Review items in
-          `docs/community_post_likes_backend_review.md` still to pick; integration tests not
-          run yet (local test DB unreachable)
-    - [ ] Frontend: the Like button saves likes (option A). Written; review logged in the plan
-          ("Reviews" → "Flow 1 frontend review"): 1 bug, 1 risk, 2 nits, none fixed yet
-    - [ ] Follow-up: FB/IG-style rollback, expired session → `/login`, review nits 3 and 4,
-          10/min limit. Written; review logged in the plan ("Follow-up review"): 1 bug,
-          1 risk, 3 nits, none fixed yet
-    - [ ] Switch likes to form actions (endpoint + browser client removed). Approved
-      - [ ] Backend: `setPostLike` + `like`/`unlike` actions, tests pointed at the actions.
-            Written; review logged in the plan ("Form actions backend review"): no bugs,
-            2 risks for the frontend stage, 1 for flows 2–3, 4 nits
-      - [ ] Frontend: `LikeButton` with `use:enhance`; endpoint and `communityLikesClient.ts`
-            deleted. Written; review logged in the plan ("Form actions frontend review"):
-            no bugs, 2 risks, 3 nits. Nit 4 (prettier) fixed; no-JS, item 3 (site-wide limit toast) and doc items dropped (your call)
+- [ ] Community post likes. All 4 flows built and committed (last: `92fbe56`, `c5dfd1f`).
+      Plan: `docs/community_post_likes_plan.md`. **Next: steps 1 and 2 below.**
+  - [x] Flow 1: like and unlike (form actions, `LikeButton`). Committed (`d11e717`)
   - [x] Flow 2: like count on everyone's posts. Committed (`4fea5bf`)
   - [x] Flow 3: the heart remembers you liked it after a reload. Committed (`fda9ff5`)
-  - [ ] Flow 4: "who liked this" modal for the owner (one flow, also fixes `isMine`). Approved
-    - [x] Database: skipped
-    - [ ] Backend: `listPostLikers`, `GET /community/posts/<id>/likes`, real `isMine`. Written; switched to simple `?offset=` paging
-          (your call); re-review: no bugs. Old review item 3 is for the frontend
-    - [ ] Frontend: `PostLikesButton` (button + modal), "♥ Likes" on your own posts. Written;
-          review logged in the plan ("Flow 4 frontend review"): 1 bug, 2 risks, 1 nit
+  - [x] Flow 4: "who liked this" modal for the owner, real `isMine`. Committed (`92fbe56`,
+        `c5dfd1f`, incl. the Escape/arrow-key fix)
+  - [ ] **Step 1: fix A and B.** A1 + B1 written, C comment deleted; review: no bugs (logged in plan). Ready for you to commit. A (repeated name
+        crashes the likers list) and B (raw "Failed to fetch" toast) recommended, C optional
+  - [ ] **Step 2: tests**, their own plan and commit, from "Tests for later" in the plan.
+        Blocker: the local test DB is unreachable (`tests/integration/global-setup.ts:28`)
 
 - [ ] Clients registering as practitioners by mistake, then getting stuck on their invite.
       Brainstorm and plan: `docs/client_registers_as_therapist_plan.md`. Flows in order:
@@ -81,10 +65,6 @@
 - [ ] Community: when someone leaves the community (turns it off in Settings), hide their posts
       (and comments, once built) from the feed. Their likes stay (your call, 2026-12-15). Today
       `listLatestPosts` still shows their posts
-- [ ] Likes: your own posts show a Like button, because `isMine` is always `false` in
-      `src/routes/(app)/community/+page.server.ts`. Clicking it gets a 400 and a toast. Fix by
-      sending the real `isMine` from the load (or, on the page, compare the author's slug with yours)
-
 - [ ] "Add client" doesn't check the email's format on the server, only that it isn't empty
       (`src/routes/(app)/clients/+page.server.ts`). Found in the E1 review (item 8)
 - [ ] Mixed media follow-up: copy uploads to a locked final location when a post is created
@@ -105,6 +85,7 @@
 
 ## Done
 
+- [x] Likes: your own posts showed a Like button (`isMine` always `false`). Fixed in likes flow 4
 - [x] Rewrite global `~/.claude/CLAUDE.md` with the new workflow (plan: `docs/claude_md_workflow_plan.md`)
 - [x] Block `.env` reads in `~/.claude/settings.json`
 - [x] Global `~/.claude/CLAUDE.md`: added "One tiny flow at a time"
