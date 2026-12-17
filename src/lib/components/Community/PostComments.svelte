@@ -16,6 +16,7 @@
 	const FALLBACK_ERROR_MESSAGE = "Couldn't post your comment. Please try again.";
 	const DELETE_FALLBACK_ERROR_MESSAGE = "Couldn't delete your comment. Please try again.";
 	const REPLY_FALLBACK_ERROR_MESSAGE = "Couldn't post your reply. Please try again.";
+	const EDIT_FALLBACK_ERROR_MESSAGE = "Couldn't save your changes. Please try again.";
 	const REPLIES_PER_PAGE = 5;
 
 	let comments = $state<PostCommentThread[]>([]);
@@ -38,6 +39,12 @@
 	let replyBody = $state('');
 	let replySubmitting = $state(false);
 	let replyError = $state('');
+
+	// Only one edit box is open at a time across the whole list (comments and replies).
+	let editingCommentId = $state<number | null>(null);
+	let editBody = $state('');
+	let editSubmitting = $state(false);
+	let editError = $state('');
 
 	// How many replies are showing per top-level comment id; missing means REPLIES_PER_PAGE.
 	let shownReplyCounts = $state<Record<number, number>>({});
@@ -131,6 +138,68 @@
 		replyingToCommentId = null;
 		replyBody = '';
 		replyError = '';
+	}
+
+	function openEditBox(comment: PostComment) {
+		// Clicking Edit again on the open box must not wipe what was typed.
+		if (editingCommentId === comment.id) {
+			return;
+		}
+		editingCommentId = comment.id;
+		editBody = comment.body;
+		editError = '';
+	}
+
+	function closeEditBox() {
+		editingCommentId = null;
+		editBody = '';
+		editError = '';
+	}
+
+	// parentCommentId is set when the comment being edited is a reply.
+	function findCommentToUpdate(
+		commentId: number,
+		parentCommentId: number | null
+	): PostComment | undefined {
+		if (parentCommentId === null) {
+			return comments.find((comment) => comment.id === commentId);
+		}
+		const parentComment = comments.find((comment) => comment.id === parentCommentId);
+		return parentComment?.replies.find((reply) => reply.id === commentId);
+	}
+
+	function editCommentWithoutReload(
+		commentId: number,
+		parentCommentId: number | null
+	): SubmitFunction {
+		return () => {
+			editSubmitting = true;
+			editError = '';
+
+			return async ({ result }) => {
+				editSubmitting = false;
+
+				// No update() on success: it would reload the whole feed after every edit.
+				if (result.type === 'success') {
+					const editedComment = result.data?.editedComment as { body: string } | undefined;
+					const commentToUpdate = findCommentToUpdate(commentId, parentCommentId);
+					if (editedComment && commentToUpdate) {
+						commentToUpdate.body = editedComment.body;
+						commentToUpdate.edited = true;
+					}
+					closeEditBox();
+					return;
+				}
+
+				if (result.type === 'redirect') {
+					await applyAction(result);
+					return;
+				}
+
+				// what the user typed stays in the box
+				editError = readFailureMessage(result, EDIT_FALLBACK_ERROR_MESSAGE);
+			};
+		};
 	}
 
 	function postReplyWithoutReload(parentComment: PostCommentThread): SubmitFunction {
@@ -228,8 +297,34 @@
 				<time class="comment-time" datetime={comment.createdAt}
 					>{formatPostTime(new Date(comment.createdAt))}</time
 				>
+				{#if comment.edited}<span class="comment-time">· edited</span>{/if}
 			</div>
-			<p class="comment-body">{comment.body}</p>
+			{#if editingCommentId === comment.id}
+				<form
+					class="edit-form"
+					method="POST"
+					action="/community?/editComment"
+					use:enhance={editCommentWithoutReload(comment.id, parentCommentId)}
+				>
+					<input type="hidden" name="commentId" value={comment.id} />
+					<textarea
+						name="body"
+						rows="2"
+						maxlength="2000"
+						required
+						aria-label="Edit your comment"
+						bind:value={editBody}></textarea>
+					{#if editError}
+						<p class="error" role="alert">{editError}</p>
+					{/if}
+					<div class="form-actions">
+						<button type="button" class="link-button" onclick={closeEditBox}>Cancel</button>
+						<Button type="submit" size="sm" disabled={editSubmitting}>Save</Button>
+					</div>
+				</form>
+			{:else}
+				<p class="comment-body">{comment.body}</p>
+			{/if}
 			<div class="comment-actions">
 				<!-- Replies get no Reply button: replies are one level deep. -->
 				{#if parentCommentId === null}
@@ -240,6 +335,11 @@
 					>
 				{/if}
 				{#if comment.isMine}
+					<button
+						type="button"
+						class="link-button action-button"
+						onclick={() => openEditBox(comment)}>Edit</button
+					>
 					<form
 						class="delete-form"
 						method="POST"

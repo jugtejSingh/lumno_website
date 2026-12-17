@@ -318,3 +318,23 @@ on comments and replies; action return shape; `npm run check` 0 errors.
 1. **Nit (this stage), `communityComments.ts:29`:** the shared empty-body message says "Write
    something before posting your comment", which editing reuses. Reachable by saving only spaces
    (`required` lets them through, like the reply box). Fix: a neutral "Your comment can't be empty".
+
+### Flow 5 frontend review (2026-12-17)
+
+0 bugs, 1 risk, 3 nits, all this stage, all in `PostComments.svelte`. Nothing saved is lost.
+Checked and fine: in-place update re-renders (comments and replies), "· edited" survives a reload,
+one box at a time, Edit again keeps text, Cancel, failure keeps box and text, redirect, field
+names match the action, `.edit-form` needs no styles, deleting while editing is harmless,
+posting/replies/delete unchanged, phone layout, `npm run check` 0 errors.
+
+1. **Risk (odd timing), lines 179-200:** save A, then open Edit on B before A's answer comes back:
+   A's answer closes B's box (losing B's text) or shows A's error under B. Fix: only close or set
+   the error when `editingCommentId === commentId`.
+2. **Nit, lines 302-361:** while editing, the Reply/Edit/Delete row still shows under Cancel/Save
+   (two button rows; Delete tappable mid-edit). Fix: hide `.comment-actions` for the comment being
+   edited.
+3. **Nit, lines 302-324, 338-342:** focus doesn't move into the edit box, and Cancel/Save drop
+   keyboard focus to the top of the page. Same kind as flow 3 frontend nit 4. Fix: focus the
+   textarea on open.
+4. **Nit, lines 143-151:** opening Edit on another comment drops the unsaved text in the open box
+   (same as the reply box; the plan allows one box at a time). Accept, or ask before switching.

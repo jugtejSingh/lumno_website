@@ -21,7 +21,7 @@
   - [x] Flow 2: delete your own comment (hard delete). Committed (`a3b9be2`, `90b062b`)
   - [x] Flow 3: replies, one level. Committed (`0346e06`); reviews logged in the plan (1 bug: delete warning can miss replies)
   - [ ] Flow 4: "Show more" for posts with many comments
-  - [ ] Flow 5: edit your own comment (before flow 4). Approved; database skipped, backend written (review: no bugs, 1 nit, logged in plan). Frontend next, waiting for your go-ahead
+  - [ ] Flow 5: edit your own comment (before flow 4). Approved; database skipped, backend and frontend written, reviews logged in the plan (no bugs; 1 risk, 4 nits). Ready for you to try and commit
 
 - [ ] Community post likes. All 4 flows built and committed (last: `92fbe56`, `c5dfd1f`).
       Plan: `docs/community_post_likes_plan.md`. **Next: steps 1 and 2 below.**
