@@ -77,3 +77,6 @@ export type PostComment = {
 	// true when the viewer wrote it, so the page can offer Delete
 	isMine: boolean;
 };
+
+// A top-level comment with its replies, oldest first. Plan: docs/community_post_comments_plan.md, flow 3.
+export type PostCommentThread = PostComment & { replies: PostComment[] };

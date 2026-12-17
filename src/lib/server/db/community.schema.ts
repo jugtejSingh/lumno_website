@@ -195,7 +195,7 @@ export const communityComment = pgTable(
 			.notNull()
 			.references(() => therapist.id, { onDelete: 'cascade' }),
 		// null = top-level comment. Set = a reply, always pointing at a TOP-LEVEL comment (one
-		// level only). The server enforces that: a reply to a reply attaches to its top comment.
+		// level only). The server enforces that: it refuses a reply to a reply (400).
 		parentCommentId: bigint('parent_comment_id', { mode: 'number' }).references(
 			(): AnyPgColumn => communityComment.id,
 			{ onDelete: 'cascade' }

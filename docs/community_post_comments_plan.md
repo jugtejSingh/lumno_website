@@ -14,8 +14,8 @@ database stage is likely skipped in most flows.
 | # | Flow |
 | - | ---- |
 | 1 | Write a comment and see the post's comments. Committed (`32371b6`) |
-| 2 | **Delete your own comment** |
-| 3 | Replies (one level) |
+| 2 | Delete your own comment. Committed (`a3b9be2`, `90b062b`) |
+| 3 | **Replies (one level)** |
 | 4 | "Show more" for posts with many comments |
 | 5 | Edit your own comment |
 
@@ -112,6 +112,53 @@ and stays gone after reopening.
   a missing one gives 404; your own hidden comment, or one on a hidden post, can still be deleted; a bad id gives 400; a non-member gets 403.
 - `isMine` is true only on your own comments.
 
+## Flow 3: replies, one level (approved 2026-12-17, option A)
+
+### Goal
+
+Under each comment there's a "Reply" button. It opens a small box under that comment; the reply
+shows under the comment, indented. One level only, as the table already enforces.
+
+### Your answers (2026-12-17)
+
+- A comment shows 5 replies; "Show more" under them shows 5 more.
+- One level only: no Reply button on replies, and the server refuses a reply to a reply (400).
+- Deleting a comment deletes its replies (already cascades).
+- "Show more" reveals replies that are already loaded (option a), and the GET sends them nested (option A).
+- Replies oldest first. Confirm says "Delete this comment and its replies?" when it has replies.
+
+### Options for sending replies to the page
+
+- **A. Nested (recommended):** the GET returns top-level comments newest first, each with a
+  `replies` list oldest first. One query for all the post's comments, grouped in a loop.
+  - Pro: the page just draws what it gets; fits flow 4, which pages top-level comments.
+  - Con: a little grouping code on the server.
+- **B. Flat:** one list with `parentCommentId`; the page groups them.
+  - Con: grouping in the component, and the order rules split between server and page.
+
+Posting a reply reuses the `comment` action with an optional `parentCommentId` (no new action).
+
+### Stages (option A)
+
+| Stage | File | Change |
+| ----- | ---- | ------ |
+| Database | none | Skipped: `parent_comment_id` exists; all comments load by `post_id`, which is indexed. |
+| Backend | `src/lib/types/community.ts` | `PostCommentThread` = `PostComment` + `replies: PostComment[]`. |
+| | `src/lib/server/communityComments.ts` | `addComment` takes an optional raw parent id. If given: valid id (400) → parent exists on the same post and isn't hidden (404 "Comment not found") → if the parent is itself a reply, refuse (400 "You can only reply to a comment"). Update the schema comment that says replies to replies attach to the top comment. Same body checks and the same 10/min limit. `listComments` returns `PostCommentThread[]`: top-level newest first, replies oldest first; a reply whose parent is hidden isn't shown. |
+| | `src/routes/(app)/community/+page.server.ts` | `comment` action reads the optional `parentCommentId` and passes it on. |
+| Frontend | `src/lib/components/Community/PostComments.svelte` | "Reply" under each top-level comment only opens a reply box under it (one open at a time). Shows 5 replies, then "Show more" for 5 more. Posting adds the reply to the end of that comment's replies and shows it even if it was past the 5; errors show under that box. Replies are indented with a smaller avatar; your own get Delete, which removes them from their comment's replies. Confirm says "Delete this comment and its replies?" when it has replies, else "Delete this comment?". |
+
+### Decisions I'd make, and risks
+
+- Replies count toward the same 10 comments a minute.
+- A deleted top comment takes its replies with it (you chose hard delete; already cascades).
+
+### Tests for later
+
+- A reply saves with the right parent; a reply to a reply gives 400; a parent on
+  another post, a hidden one or a missing one gives 404; a bad parent id gives 400.
+- The GET nests replies under their comment, oldest first; top-level stays newest first.
+
 ## Reviews
 
 ### Flow 1 backend review (2026-12-16)
@@ -189,3 +236,29 @@ a comment → refuse with 400 before the rate limit). Everything else stays logg
 
 No findings. NUL check runs after trim and before the rate limit and its message reaches the box;
 Delete button no longer stretches; its 13px now wins over `.link-button`.
+
+### Flow 3 backend review (2026-12-17)
+
+No bugs or security holes. Checked: parent checks and their order (a refused reply never uses a
+rate-limit slot), `readTextField` gives '' for top-level, grouping and `reverse()`, hidden-parent
+replies dropped, GET unchanged, frontend still compiles.
+
+1. **Nit (this stage), `communityComments.ts` ~152:** sorting only by `createdAt` leaves ties in
+   no fixed order, so two comments with the same time can swap between loads. Fix:
+   `.orderBy(asc(createdAt), asc(id))`.
+
+### Flow 3 frontend review (2026-12-17)
+
+1 bug, 1 risk, 2 nits, all this stage, all in `PostComments.svelte`. Nothing saved is lost.
+Checked and fine: reply posting (success, redirect, failure, sending flag), one box at a time,
+"Show more replies", deleting a reply, keyed eaches, phone layout, earlier Delete button fixes kept.
+
+1. **Bug, lines 248-252:** the delete confirm text is frozen when the form appears (`enhance` has
+   no `update` hook). Your comment has no replies, you post a reply to it, then delete it: it says
+   "Delete this comment?" and the reply goes without warning. Fix: build the message inside the
+   submit function from current state.
+2. **Risk, lines 125-129:** clicking "Reply" on the same comment again wipes the half-typed reply.
+   Fix: do nothing if that box is already open.
+3. **Nit, line 299:** `<li class="comment">` around the row makes reply rows only as wide as their
+   text. Fix: a plain `<li>`.
+4. **Nit, lines 236-240:** Reply has no `aria-expanded` and focus doesn't move to the reply box.

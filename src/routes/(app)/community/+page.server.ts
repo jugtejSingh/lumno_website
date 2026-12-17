@@ -102,8 +102,10 @@ export const actions: Actions = {
 		const formData = await event.request.formData();
 		const rawPostId = readTextField(formData, 'postId');
 		const rawBody = readTextField(formData, 'body');
+		// '' for a top-level comment
+		const rawParentCommentId = readTextField(formData, 'parentCommentId');
 
-		const result = await addComment(therapistId, rawPostId, rawBody);
+		const result = await addComment(therapistId, rawPostId, rawBody, rawParentCommentId);
 		if (!result.ok) {
 			return fail(result.status, { commentMessage: result.message });
 		}

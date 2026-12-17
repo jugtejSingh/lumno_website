@@ -1,14 +1,14 @@
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { therapist, user } from '$lib/server/db/schema';
 import { communityComment } from '$lib/server/db/community.schema';
 import { isCommunityMember } from '$lib/server/communityMembership';
 import { findVisiblePost, parsePostId } from '$lib/server/communityLikes';
 import { communityCommentRatelimit } from '$lib/server/rateLimit';
-import type { PostComment } from '$lib/types/community';
+import type { PostComment, PostCommentThread } from '$lib/types/community';
 
 // Writing and reading comments on community posts. Plan: docs/community_post_comments_plan.md.
-// Flow 1 only has top-level comments (parentCommentId null).
+// Comments are one level deep: a top-level comment (parentCommentId null) and its replies.
 
 const MAX_COMMENT_LENGTH = 2000;
 
@@ -25,13 +25,16 @@ function refuse(status: 400 | 403 | 404 | 429, message: string): AddCommentResul
 	return { ok: false, status, message };
 }
 
-// Saves a top-level comment, after every check, in this order: community member (403), valid
-// post id (400), visible post (404), body 1 to 2000 characters once trimmed (400), no NUL character
+// Saves a comment, or a reply when rawParentCommentId is given ('' or undefined = top-level), after
+// every check, in this order: community member (403), valid post id (400), visible post (404), then
+// for a reply: valid parent id (400), parent exists, isn't hidden and is on this post (404), parent
+// isn't itself a reply (400); then body 1 to 2000 characters once trimmed (400), no NUL character
 // (400), rate limit (429). Used by the `comment` form action on /community.
 export async function addComment(
 	therapistId: string,
 	rawPostId: string,
-	rawBody: string
+	rawBody: string,
+	rawParentCommentId?: string
 ): Promise<AddCommentResult> {
 	const isMember = await isCommunityMember(therapistId);
 	if (!isMember) {
@@ -46,6 +49,37 @@ export async function addComment(
 	const post = await findVisiblePost(postId);
 	if (post === null) {
 		return refuse(404, 'Post not found');
+	}
+
+	let parentCommentId: number | null = null;
+	if (rawParentCommentId !== undefined && rawParentCommentId !== '') {
+		// comment ids follow the same rules as post ids
+		const parsedParentId = parsePostId(rawParentCommentId);
+		if (parsedParentId === null) {
+			return refuse(400, 'Invalid comment id');
+		}
+
+		const [parent] = await db
+			.select({
+				id: communityComment.id,
+				postId: communityComment.postId,
+				parentCommentId: communityComment.parentCommentId
+			})
+			.from(communityComment)
+			.where(
+				and(
+					eq(communityComment.id, parsedParentId),
+					isNull(communityComment.hiddenAt),
+					isNull(communityComment.deletedAt)
+				)
+			);
+		if (parent === undefined || parent.postId !== post.id) {
+			return refuse(404, 'Comment not found');
+		}
+		if (parent.parentCommentId !== null) {
+			return refuse(400, 'You can only reply to a comment');
+		}
+		parentCommentId = parent.id;
 	}
 
 	const body = rawBody.trim();
@@ -66,7 +100,7 @@ export async function addComment(
 
 	const [saved] = await db
 		.insert(communityComment)
-		.values({ postId: post.id, commenterId: therapistId, parentCommentId: null, body })
+		.values({ postId: post.id, commenterId: therapistId, parentCommentId, body })
 		.returning({ id: communityComment.id, createdAt: communityComment.createdAt });
 
 	// the commenter's name and slug, for the comment as the page shows it
@@ -87,16 +121,18 @@ export async function addComment(
 	return { ok: true, comment };
 }
 
-// A post's comments that aren't deleted or hidden, newest first, each marked with whether the
-// viewer wrote it. The caller checks the post is visible and the viewer is a member.
+// A post's comments that aren't deleted or hidden: top-level comments newest first, each with its
+// replies oldest first, and each marked with whether the viewer wrote it. A reply whose top comment
+// is hidden or deleted is left out. The caller checks the post is visible and the viewer is a member.
 // TODO(blocks): when blocking is built, leave out comments from people the viewer has blocked (and the other way round), the same rule findVisiblePost in communityLikes.ts gets.
 export async function listComments(
 	postId: number,
 	viewerTherapistId: string
-): Promise<PostComment[]> {
+): Promise<PostCommentThread[]> {
 	const rows = await db
 		.select({
 			id: communityComment.id,
+			parentCommentId: communityComment.parentCommentId,
 			name: user.name,
 			slug: therapist.slug,
 			body: communityComment.body,
@@ -113,20 +149,37 @@ export async function listComments(
 				isNull(communityComment.hiddenAt)
 			)
 		)
-		.orderBy(desc(communityComment.createdAt));
+		.orderBy(asc(communityComment.createdAt));
 
-	const comments: PostComment[] = [];
+	// oldest first, so a top-level comment is always seen before its replies
+	const threadsById = new Map<number, PostCommentThread>();
+	const threads: PostCommentThread[] = [];
 	for (const row of rows) {
-		comments.push({
+		const comment: PostComment = {
 			id: row.id,
 			name: row.name,
 			slug: row.slug,
 			body: row.body,
 			createdAt: row.createdAt.toISOString(),
 			isMine: row.commenterId === viewerTherapistId
-		});
+		};
+
+		if (row.parentCommentId === null) {
+			const thread: PostCommentThread = { ...comment, replies: [] };
+			threadsById.set(thread.id, thread);
+			threads.push(thread);
+			continue;
+		}
+
+		const parentThread = threadsById.get(row.parentCommentId);
+		if (parentThread !== undefined) {
+			parentThread.replies.push(comment);
+		}
 	}
-	return comments;
+
+	// top-level comments newest first
+	threads.reverse();
+	return threads;
 }
 
 export type DeleteCommentResult =

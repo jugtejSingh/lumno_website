@@ -5,7 +5,7 @@
 	import Avatar from '$lib/components/utils/Avatar.svelte';
 	import Button from '$lib/components/utils/Button.svelte';
 	import { formatPostTime } from '$lib/community';
-	import type { PostComment } from '$lib/types/community';
+	import type { PostComment, PostCommentThread } from '$lib/types/community';
 
 	// The comments open under a post card: a box to write a comment, then the post's comments,
 	// newest first. The list comes from GET /community/posts/<id>/comments and a new comment is
@@ -15,8 +15,10 @@
 
 	const FALLBACK_ERROR_MESSAGE = "Couldn't post your comment. Please try again.";
 	const DELETE_FALLBACK_ERROR_MESSAGE = "Couldn't delete your comment. Please try again.";
+	const REPLY_FALLBACK_ERROR_MESSAGE = "Couldn't post your reply. Please try again.";
+	const REPLIES_PER_PAGE = 5;
 
-	let comments = $state<PostComment[]>([]);
+	let comments = $state<PostCommentThread[]>([]);
 	let loading = $state(true);
 	let loadFailed = $state(false);
 
@@ -29,6 +31,16 @@
 	// (shown under that comment only).
 	let deletingCommentId = $state<number | null>(null);
 	let deleteError = $state<{ commentId: number; message: string } | null>(null);
+
+	// Only one reply box is open at a time, so one set of reply state is enough. It is reset
+	// whenever the box opens or moves to another comment.
+	let replyingToCommentId = $state<number | null>(null);
+	let replyBody = $state('');
+	let replySubmitting = $state(false);
+	let replyError = $state('');
+
+	// How many replies are showing per top-level comment id; missing means REPLIES_PER_PAGE.
+	let shownReplyCounts = $state<Record<number, number>>({});
 
 	// Any failure (network, server error, or an expired session sending back the login page
 	// instead of JSON) shows "Try again".
@@ -75,7 +87,7 @@
 			if (result.type === 'success') {
 				const newComment = result.data?.comment as PostComment | undefined;
 				if (newComment) {
-					comments.unshift(newComment);
+					comments.unshift({ ...newComment, replies: [] });
 				}
 				body = '';
 				return;
@@ -92,9 +104,90 @@
 		};
 	};
 
-	function deleteCommentWithoutReload(commentId: number): SubmitFunction {
+	function buildDeleteConfirmMessage(comment: PostComment, parentCommentId: number | null): string {
+		if (parentCommentId !== null) {
+			return 'Delete this comment?';
+		}
+		const thread = comments.find((candidate) => candidate.id === comment.id);
+		const hasReplies = thread !== undefined && thread.replies.length > 0;
+		return hasReplies ? 'Delete this comment and its replies?' : 'Delete this comment?';
+	}
+
+	function readShownReplyCount(commentId: number): number {
+		return shownReplyCounts[commentId] ?? REPLIES_PER_PAGE;
+	}
+
+	function showMoreReplies(commentId: number) {
+		shownReplyCounts[commentId] = readShownReplyCount(commentId) + REPLIES_PER_PAGE;
+	}
+
+	function openReplyBox(commentId: number) {
+		replyingToCommentId = commentId;
+		replyBody = '';
+		replyError = '';
+	}
+
+	function closeReplyBox() {
+		replyingToCommentId = null;
+		replyBody = '';
+		replyError = '';
+	}
+
+	function postReplyWithoutReload(parentComment: PostCommentThread): SubmitFunction {
+		return () => {
+			replySubmitting = true;
+			replyError = '';
+
+			return async ({ result }) => {
+				replySubmitting = false;
+
+				// No update() on success: it would reload the whole feed after every reply.
+				if (result.type === 'success') {
+					const newReply = result.data?.comment as PostComment | undefined;
+					if (newReply) {
+						parentComment.replies.push(newReply);
+						// the new reply is last, so it may be past the shown ones
+						const shownCount = readShownReplyCount(parentComment.id);
+						if (shownCount < parentComment.replies.length) {
+							shownReplyCounts[parentComment.id] = parentComment.replies.length;
+						}
+					}
+					closeReplyBox();
+					return;
+				}
+
+				if (result.type === 'redirect') {
+					await applyAction(result);
+					return;
+				}
+
+				// what the user typed stays in the box
+				replyError = readFailureMessage(result, REPLY_FALLBACK_ERROR_MESSAGE);
+			};
+		};
+	}
+
+	// parentCommentId is set when the comment being deleted is a reply.
+	function removeDeletedComment(commentId: number, parentCommentId: number | null) {
+		if (parentCommentId === null) {
+			comments = comments.filter((comment) => comment.id !== commentId);
+			return;
+		}
+
+		const parentComment = comments.find((comment) => comment.id === parentCommentId);
+		if (parentComment) {
+			parentComment.replies = parentComment.replies.filter((reply) => reply.id !== commentId);
+		}
+	}
+
+	// parentCommentId is set when the comment being deleted is a reply.
+	function deleteCommentWithoutReload(
+		commentId: number,
+		parentCommentId: number | null,
+		confirmMessage: string
+	): SubmitFunction {
 		return ({ cancel }) => {
-			if (!confirm('Delete this comment?')) {
+			if (!confirm(confirmMessage)) {
 				cancel();
 				return;
 			}
@@ -107,7 +200,7 @@
 
 				// No update() on success: it would reload the whole feed.
 				if (result.type === 'success') {
-					comments = comments.filter((comment) => comment.id !== commentId);
+					removeDeletedComment(commentId, parentCommentId);
 					return;
 				}
 
@@ -125,6 +218,53 @@
 		};
 	}
 </script>
+
+{#snippet commentRow(comment: PostComment, parentCommentId: number | null, avatarSize: number)}
+	<div class="comment">
+		<Avatar name={comment.name} size={avatarSize} />
+		<div class="comment-content">
+			<div class="comment-meta">
+				<a class="comment-name" href="/t/{comment.slug}">{comment.name}</a>
+				<time class="comment-time" datetime={comment.createdAt}
+					>{formatPostTime(new Date(comment.createdAt))}</time
+				>
+			</div>
+			<p class="comment-body">{comment.body}</p>
+			<div class="comment-actions">
+				<!-- Replies get no Reply button: replies are one level deep. -->
+				{#if parentCommentId === null}
+					<button
+						type="button"
+						class="link-button action-button"
+						onclick={() => openReplyBox(comment.id)}>Reply</button
+					>
+				{/if}
+				{#if comment.isMine}
+					<form
+						class="delete-form"
+						method="POST"
+						action="/community?/deleteComment"
+						use:enhance={deleteCommentWithoutReload(
+							comment.id,
+							parentCommentId,
+							buildDeleteConfirmMessage(comment, parentCommentId)
+						)}
+					>
+						<input type="hidden" name="commentId" value={comment.id} />
+						<button
+							type="submit"
+							class="link-button delete-button"
+							disabled={deletingCommentId === comment.id}>Delete</button
+						>
+					</form>
+				{/if}
+			</div>
+			{#if deleteError?.commentId === comment.id}
+				<p class="error" role="alert">{deleteError.message}</p>
+			{/if}
+		</div>
+	</div>
+{/snippet}
 
 <div class="comments">
 	<form method="POST" action="/community?/comment" use:enhance={postCommentWithoutReload}>
@@ -149,35 +289,52 @@
 	{#if comments.length > 0}
 		<ul class="comment-list">
 			{#each comments as comment (comment.id)}
-				<li class="comment">
-					<Avatar name={comment.name} size={32} />
-					<div class="comment-content">
-						<div class="comment-meta">
-							<a class="comment-name" href="/t/{comment.slug}">{comment.name}</a>
-							<time class="comment-time" datetime={comment.createdAt}
-								>{formatPostTime(new Date(comment.createdAt))}</time
+				{@const shownReplies = comment.replies.slice(0, readShownReplyCount(comment.id))}
+				<li class="comment-thread">
+					{@render commentRow(comment, null, 32)}
+
+					{#if shownReplies.length > 0}
+						<ul class="reply-list">
+							{#each shownReplies as reply (reply.id)}
+								<li class="comment">{@render commentRow(reply, comment.id, 24)}</li>
+							{/each}
+						</ul>
+					{/if}
+
+					{#if comment.replies.length > shownReplies.length}
+						<div class="thread-indent">
+							<button type="button" class="link-button" onclick={() => showMoreReplies(comment.id)}
+								>Show more replies</button
 							>
 						</div>
-						<p class="comment-body">{comment.body}</p>
-						{#if comment.isMine}
-							<form
-								class="delete-form"
-								method="POST"
-								action="/community?/deleteComment"
-								use:enhance={deleteCommentWithoutReload(comment.id)}
-							>
-								<input type="hidden" name="commentId" value={comment.id} />
-								<button
-									type="submit"
-									class="link-button delete-button"
-									disabled={deletingCommentId === comment.id}>Delete</button
-								>
-							</form>
-							{#if deleteError?.commentId === comment.id}
-								<p class="error" role="alert">{deleteError.message}</p>
+					{/if}
+
+					{#if replyingToCommentId === comment.id}
+						<form
+							class="reply-form thread-indent"
+							method="POST"
+							action="/community?/comment"
+							use:enhance={postReplyWithoutReload(comment)}
+						>
+							<input type="hidden" name="postId" value={postId} />
+							<input type="hidden" name="parentCommentId" value={comment.id} />
+							<textarea
+								name="body"
+								rows="2"
+								maxlength="2000"
+								required
+								aria-label="Write a reply"
+								placeholder="Write a reply…"
+								bind:value={replyBody}></textarea>
+							{#if replyError}
+								<p class="error" role="alert">{replyError}</p>
 							{/if}
-						{/if}
-					</div>
+							<div class="form-actions">
+								<button type="button" class="link-button" onclick={closeReplyBox}>Cancel</button>
+								<Button type="submit" size="sm" disabled={replySubmitting}>Reply</Button>
+							</div>
+						</form>
+					{/if}
 				</li>
 			{/each}
 		</ul>
@@ -247,6 +404,8 @@
 	.form-actions {
 		display: flex;
 		justify-content: flex-end;
+		align-items: center;
+		gap: 12px;
 	}
 
 	.comment-list {
@@ -258,9 +417,35 @@
 		gap: 14px;
 	}
 
+	.comment-thread {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+
 	.comment {
 		display: flex;
 		gap: 10px;
+	}
+
+	.reply-list {
+		list-style: none;
+		margin: 0;
+		padding: 0 0 0 36px;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+
+	.thread-indent {
+		margin-left: 36px;
+	}
+
+	.comment-actions {
+		display: flex;
+		align-items: flex-start;
+		gap: 12px;
+		margin-top: 2px;
 	}
 
 	.comment-content {
@@ -300,7 +485,6 @@
 	}
 
 	.delete-form {
-		margin-top: 2px;
 		align-items: flex-start;
 	}
 
@@ -320,6 +504,7 @@
 		cursor: pointer;
 	}
 
+	.action-button,
 	.delete-button {
 		font-size: 13px;
 	}
