@@ -1,11 +1,11 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lt } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { therapist, user } from '$lib/server/db/schema';
 import { communityComment } from '$lib/server/db/community.schema';
 import { isCommunityMember } from '$lib/server/communityMembership';
 import { findVisiblePost, parsePostId } from '$lib/server/communityLikes';
 import { communityCommentEditRatelimit, communityCommentRatelimit } from '$lib/server/rateLimit';
-import type { PostComment, PostCommentThread } from '$lib/types/community';
+import type { PostComment, PostCommentPage, PostCommentThread } from '$lib/types/community';
 
 // Writing and reading comments on community posts. Plan: docs/community_post_comments_plan.md.
 // Comments are one level deep: a top-level comment (parentCommentId null) and its replies.
@@ -133,67 +133,115 @@ export async function addComment(
 	return { ok: true, comment };
 }
 
-// A post's comments that aren't deleted or hidden: top-level comments newest first, each with its
-// replies oldest first, and each marked with whether the viewer wrote it. A reply whose top comment
-// is hidden or deleted is left out. The caller checks the post is visible and the viewer is a member.
+export const COMMENTS_PER_PAGE = 10;
+
+// The columns both listComments queries read, so a row can be turned into a PostComment in one place
+const commentListColumns = {
+	id: communityComment.id,
+	parentCommentId: communityComment.parentCommentId,
+	name: user.name,
+	slug: therapist.slug,
+	body: communityComment.body,
+	createdAt: communityComment.createdAt,
+	commenterId: communityComment.commenterId,
+	editedAt: communityComment.editedAt
+};
+
+type CommentListRow = {
+	id: number;
+	name: string;
+	slug: string;
+	body: string;
+	createdAt: Date;
+	commenterId: string;
+	editedAt: Date | null;
+};
+
+function rowToPostComment(row: CommentListRow, viewerTherapistId: string): PostComment {
+	return {
+		id: row.id,
+		name: row.name,
+		slug: row.slug,
+		body: row.body,
+		createdAt: row.createdAt.toISOString(),
+		isMine: row.commenterId === viewerTherapistId,
+		edited: row.editedAt !== null
+	};
+}
+
+// One page of a post's comments that aren't deleted or hidden: up to COMMENTS_PER_PAGE top-level
+// comments newest first (by id, which only ever increases), each with all its visible replies oldest first, and
+// each marked with whether the viewer wrote it. `beforeId` is the id of the oldest comment the
+// caller already has: only comments with a smaller id (older) are returned; without it you get the
+// newest page. hasMore is true when older top-level comments remain. A reply whose top comment is
+// hidden or deleted is left out. The caller checks the post is visible and the viewer is a member.
+// Plan: docs/community_post_comments_plan.md, flow 4.
 // TODO(blocks): when blocking is built, leave out comments from people the viewer has blocked (and the other way round), the same rule findVisiblePost in communityLikes.ts gets.
 export async function listComments(
 	postId: number,
-	viewerTherapistId: string
-): Promise<PostCommentThread[]> {
-	const rows = await db
-		.select({
-			id: communityComment.id,
-			parentCommentId: communityComment.parentCommentId,
-			name: user.name,
-			slug: therapist.slug,
-			body: communityComment.body,
-			createdAt: communityComment.createdAt,
-			commenterId: communityComment.commenterId,
-			editedAt: communityComment.editedAt
-		})
+	viewerTherapistId: string,
+	beforeId?: number
+): Promise<PostCommentPage> {
+	const topLevelConditions = [
+		eq(communityComment.postId, postId),
+		isNull(communityComment.parentCommentId),
+		isNull(communityComment.deletedAt),
+		isNull(communityComment.hiddenAt)
+	];
+	if (beforeId !== undefined) {
+		topLevelConditions.push(lt(communityComment.id, beforeId));
+	}
+
+	// one extra row, only to learn whether there is another page
+	const topLevelRows = await db
+		.select(commentListColumns)
+		.from(communityComment)
+		.innerJoin(therapist, eq(therapist.id, communityComment.commenterId))
+		.innerJoin(user, eq(user.id, therapist.userId))
+		.where(and(...topLevelConditions))
+		.orderBy(desc(communityComment.id))
+		.limit(COMMENTS_PER_PAGE + 1);
+
+	const hasMore = topLevelRows.length > COMMENTS_PER_PAGE;
+	const pageRows = topLevelRows.slice(0, COMMENTS_PER_PAGE);
+	if (pageRows.length === 0) {
+		return { comments: [], hasMore: false };
+	}
+
+	const threads: PostCommentThread[] = [];
+	const threadsById = new Map<number, PostCommentThread>();
+	for (const row of pageRows) {
+		const thread: PostCommentThread = { ...rowToPostComment(row, viewerTherapistId), replies: [] };
+		threads.push(thread);
+		threadsById.set(thread.id, thread);
+	}
+
+	const pageIds = threads.map((thread) => thread.id);
+	const replyRows = await db
+		.select(commentListColumns)
 		.from(communityComment)
 		.innerJoin(therapist, eq(therapist.id, communityComment.commenterId))
 		.innerJoin(user, eq(user.id, therapist.userId))
 		.where(
 			and(
-				eq(communityComment.postId, postId),
+				inArray(communityComment.parentCommentId, pageIds),
 				isNull(communityComment.deletedAt),
 				isNull(communityComment.hiddenAt)
 			)
 		)
-		.orderBy(asc(communityComment.createdAt));
+		.orderBy(asc(communityComment.createdAt), asc(communityComment.id));
 
-	// oldest first, so a top-level comment is always seen before its replies
-	const threadsById = new Map<number, PostCommentThread>();
-	const threads: PostCommentThread[] = [];
-	for (const row of rows) {
-		const comment: PostComment = {
-			id: row.id,
-			name: row.name,
-			slug: row.slug,
-			body: row.body,
-			createdAt: row.createdAt.toISOString(),
-			isMine: row.commenterId === viewerTherapistId,
-			edited: row.editedAt !== null
-		};
-
+	for (const row of replyRows) {
 		if (row.parentCommentId === null) {
-			const thread: PostCommentThread = { ...comment, replies: [] };
-			threadsById.set(thread.id, thread);
-			threads.push(thread);
 			continue;
 		}
-
 		const parentThread = threadsById.get(row.parentCommentId);
 		if (parentThread !== undefined) {
-			parentThread.replies.push(comment);
+			parentThread.replies.push(rowToPostComment(row, viewerTherapistId));
 		}
 	}
 
-	// top-level comments newest first
-	threads.reverse();
-	return threads;
+	return { comments: threads, hasMore };
 }
 
 export type DeleteCommentResult =

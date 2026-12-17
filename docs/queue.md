@@ -20,8 +20,8 @@
   - [x] Flow 1: write a comment and see the post's comments. Committed (`32371b6`)
   - [x] Flow 2: delete your own comment (hard delete). Committed (`a3b9be2`, `90b062b`)
   - [x] Flow 3: replies, one level. Committed (`0346e06`); reviews logged in the plan (1 bug: delete warning can miss replies)
-  - [ ] Flow 4: "Show more" for posts with many comments
-  - [ ] Flow 5: edit your own comment (before flow 4). Approved; database skipped, backend and frontend written, reviews logged in the plan (no bugs; 1 risk, 4 nits). Ready for you to try and commit
+  - [ ] Flow 4: "Show more" for posts with many comments. Approved (option B + parent index, all three stages). Database written (migration `0015`, you run it; review: no bugs). Backend and frontend written, reviews logged in the plan (no bugs; 1 risk, 4 nits). Paging cut to `beforeId` only (your call, 2026-12-17). Whole-change review logged in the plan (no bugs; 1 risk, 2 nits); risk 1 and nit 2 fixed. Run migration `0015_community_comment_indexes`, then ready for you to try and commit
+  - [x] Flow 5: edit your own comment (before flow 4). Committed (`72d0b35`, `5343741`); reviews logged in the plan (no bugs; 1 risk, 4 nits)
 
 - [ ] Community post likes. All 4 flows built and committed (last: `92fbe56`, `c5dfd1f`).
       Plan: `docs/community_post_likes_plan.md`. **Next: steps 1 and 2 below.**

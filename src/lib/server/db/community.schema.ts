@@ -207,7 +207,10 @@ export const communityComment = pgTable(
 		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 	},
 	(table) => [
-		index('community_comment_post_idx').on(table.postId, table.createdAt),
+		// Comment pages filter by post and sort by id.
+		index('community_comment_post_idx').on(table.postId, table.id),
+		// Loading a page's replies, and the cascade delete finding a comment's replies without a full table scan.
+		index('community_comment_parent_idx').on(table.parentCommentId),
 		check(
 			'community_comment_body_length',
 			sql`char_length(btrim(${table.body})) >= 1 and char_length(${table.body}) <= 2000`

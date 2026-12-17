@@ -82,3 +82,11 @@ export type PostComment = {
 
 // A top-level comment with its replies, oldest first. Plan: docs/community_post_comments_plan.md, flow 3.
 export type PostCommentThread = PostComment & { replies: PostComment[] };
+
+// One page of top-level comments (with their replies), newest first, as GET /community/posts/<id>/comments
+// returns it. Plan: docs/community_post_comments_plan.md, flow 4.
+export type PostCommentPage = {
+	comments: PostCommentThread[];
+	// true when "Show more comments" has older comments to load
+	hasMore: boolean;
+};

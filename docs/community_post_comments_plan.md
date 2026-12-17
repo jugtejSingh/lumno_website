@@ -159,6 +159,60 @@ Posting a reply reuses the `comment` action with an optional `parentCommentId` (
   another post, a hidden one or a missing one gives 404; a bad parent id gives 400.
 - The GET nests replies under their comment, oldest first; top-level stays newest first.
 
+## Flow 4: "Show more" for posts with many comments. Approved 2026-12-17: option B, parent index only, all three stages
+
+### Goal
+
+Opening a post's comments fetches only the newest 10 top-level comments (with their replies).
+"Show more comments" fetches the next 10 from the server. Busy posts stay light to open.
+
+### Your answers (2026-12-17)
+
+- Option B (server pages), 10 top-level comments per fetch.
+- Only the `parent_comment_id` index. No top-level index: the existing `(post_id, created_at)`
+  index already lets a page stop after ~10 rows when sorted by time.
+- All three stages approved together.
+
+### How it works
+
+- The GET takes optional `?beforeId=<comment id>`: "the 10 comments older than this one". First
+  open: none. "Show more": the oldest showing comment's `id`. (Was time + id; cut to id only
+  2026-12-17, your call: ids only go up, so id order is time order.)
+- It answers `{ comments, hasMore }`; the button only shows when `hasMore` is true.
+- Pages go newest first by `id`, and start strictly after the given
+  comment, so someone commenting while you read doesn't shift or repeat what you get.
+- Replies: each fetched comment comes with all its replies, as now; "Show more replies" stays as it
+  is (reveals ones already loaded).
+
+### Stages
+
+| Stage | File | Change |
+| ----- | ---- | ------ |
+| Database | `src/lib/server/db/community.schema.ts` + `npm run db:generate` (you run the migration) | `community_comment_parent_idx` on `(parent_comment_id)`: a page's replies, and deleting a comment finds its replies (cascade) without scanning the whole table. |
+| Backend | `src/lib/server/communityComments.ts` | `listComments(postId, viewerId, beforeId?)`: query 1, the post's visible top-level comments, newest first by `id`, strictly older than `beforeId` if given (`id < beforeId`), 11 rows (the 11th only tells us `hasMore`, then is dropped). Query 2, the visible replies of those 10, oldest first. Returns `{ comments: PostCommentThread[], hasMore }`. |
+| | `src/lib/types/community.ts` | `PostCommentPage` = `{ comments: PostCommentThread[]; hasMore: boolean }`. |
+| | `posts/[postId]/comments/+server.ts` | Reads `?beforeId`; a bad id → 400 (`parsePostId` rules). Returns the page. |
+| Frontend | `src/lib/components/Community/PostComments.svelte` | `loadComments` reads the new `{ comments, hasMore }` shape. "Show more comments" under the list (styled like "Show more replies") fetches with `beforeId` = the last comment's `id` and adds the results to the end. While fetching: button disabled, "Loading…". On failure: a message with "Try again" under the list; what's already showing stays. |
+
+### Decisions I'd make, and risks
+
+- The parent index also speeds up something that exists today: deleting a comment (flow 2) currently
+  scans every comment to find its replies, because Postgres doesn't index foreign keys by itself.
+- `id` as the tie-break also settles the "two comments with the same time" nit from the flow 3
+  backend review for top-level comments.
+- Your own new comment still goes to the top of what's showing; it isn't fetched again by "Show more".
+- A comment deleted by someone else after you opened stays on your screen until you reopen (as now).
+- A single comment with hundreds of replies still loads them all. Later problem (one line in the queue).
+- Times reach the page in milliseconds, Postgres keeps microseconds: two comments written in the
+  same millisecond across a page edge could skip one. Too rare to code for.
+
+### Tests for later
+
+- GET without `before` returns the newest 10 and `hasMore` true when there are 11+; with
+  `beforeId` returns the next 10, none repeated; last page has `hasMore` false; a bad `beforeId`
+  gives 400.
+- Replies come only for the comments on that page, oldest first; hidden ones left out.
+
 ## Flow 5: edit your own comment (done before flow 4, your call 2026-12-17). Approved 2026-12-17, option A
 
 ### Goal
@@ -338,3 +392,61 @@ posting/replies/delete unchanged, phone layout, `npm run check` 0 errors.
    textarea on open.
 4. **Nit, lines 143-151:** opening Edit on another comment drops the unsaved text in the open box
    (same as the reply box; the plan allows one box at a time). Accept, or ask before switching.
+
+### Flow 4 database review (2026-12-17)
+
+No bugs. Checked: the migration (`drizzle/0015_community_comment_parent_idx.sql`) creates only
+`community_comment_parent_idx`; journal entry and snapshot chain match 0013/0014 with no other
+drift; the index serves the replies query and the cascade delete. A plain `CREATE INDEX` blocks
+writes to `community_comment` while it builds: milliseconds on a table this small, so no
+`CONCURRENTLY` (no earlier migration uses it either).
+
+### Flow 4 backend review (2026-12-17)
+
+No bugs or security holes. Checked: strict `(created_at, id) <` cursor with `DESC, DESC` order, so
+nothing skipped or repeated in normal use; 11th row → `hasMore`; last and empty pages; top-level
+query can read the `(post_id, created_at)` index backward and stop early; replies by page ids use
+the parent index and skip hidden/deleted; `isMine`/`edited` unchanged; GET check order and 400s;
+no way to read another post's or hidden comments; `npm run check` 0 errors. (Read, not `EXPLAIN`ed.)
+
+1. **Nit (hand-edited URL), `comments/+server.ts:35-37`:** `?beforeTime=-200000-01-01&beforeId=1`
+   passes the JS date check but Postgres refuses it, so 500 instead of 400. Fix: 400 when the year
+   is below 1, or leave it. *Gone: `beforeTime` removed 2026-12-17.*
+2. **Nit, `communityComments.ts` reply loop:** `if (row.parentCommentId === null) continue;` can
+   never be true (the query only matches page ids); it only satisfies TypeScript. Fix: leave it, or
+   a one-line comment.
+
+### Flow 4 frontend review (2026-12-17)
+
+0 bugs, 1 risk, 2 nits, all this stage, all in `PostComments.svelte`. Nothing saved is lost.
+Checked and fine: first load reads `{ comments, hasMore }`; cursor = last shown comment, results
+appended, reactive `push`; cursor stays right after posting, deleting the last shown, or editing;
+button only with `hasMore`, disabled + "Loading…" (no double fetch); failure keeps the list, Try
+again works; an expired session lands in Try again; "Show more" can't show during or after a
+failed first load; params match the GET; spacing; `npm run check` 0 errors. (Not run in a browser.)
+
+1. **Risk (rare), lines 86-89, 485-511:** all 10 showing comments are yours, more exist, you delete
+   all 10: "Show more comments" shows above "No comments yet" and does nothing (no cursor). Fix:
+   with an empty list, fetch without a cursor (`loadComments()`); show "No comments yet" only when
+   empty and `!hasMoreComments`.
+2. **Nit, lines 492-497:** `.link-button` has no `:disabled` style, so "Loading…" still looks
+   clickable. Fix: `.link-button:disabled { opacity: 0.5; cursor: default; }`.
+3. **Nit (a11y), lines 485-500:** pressing the button by keyboard loses focus (disabled, swapped
+   for the failure message, or gone on the last page), and loading/failure aren't announced. Same
+   as the first-load lines. Fix: `aria-disabled` + early return, `role="status"` on the failure line.
+
+### Flow 4 whole-change review, after id-only paging (2026-12-17)
+
+Read the plan and all uncommitted flow 4 code + `0015`; `npm run check` 0 errors. Not `EXPLAIN`ed.
+
+1. **Risk (now, database/backend), `communityComments.ts:196-202` + `community.schema.ts:208`:**
+   the page query sorts by `id desc`, but the post index is `(post_id, created_at)`. So a page
+   can't stop after 11 rows: it reads all of a busy post's comments and then sorts them. Fix:
+   change the index to `(post_id, id)` and make `0015` again (not run or committed yet), or accept it. *Fixed 2026-12-17: now `drizzle/0015_community_comment_indexes.sql`.*
+2. **Nit (now), `PostComments.svelte:78-81, 103`:** with id paging, `keepCommentsNotShown` can
+   never remove anything, because your own new comments always have bigger ids. Its comment is
+   wrong. Remove it, or reword it as a safety net. *Fixed 2026-12-17: removed.*
+3. **Nit (docs), flow 4 "Decisions" + "Tests for later":** the risk about times being rounded to
+   milliseconds no longer applies, and the tests line still says "without `before`".
+
+Earlier flow 4 items still stand unchanged: backend nit 2 and frontend items 1-3.

@@ -5,7 +5,7 @@
 	import Avatar from '$lib/components/utils/Avatar.svelte';
 	import Button from '$lib/components/utils/Button.svelte';
 	import { formatPostTime } from '$lib/community';
-	import type { PostComment, PostCommentThread } from '$lib/types/community';
+	import type { PostComment, PostCommentPage, PostCommentThread } from '$lib/types/community';
 
 	// The comments open under a post card: a box to write a comment, then the post's comments,
 	// newest first. The list comes from GET /community/posts/<id>/comments and a new comment is
@@ -22,6 +22,11 @@
 	let comments = $state<PostCommentThread[]>([]);
 	let loading = $state(true);
 	let loadFailed = $state(false);
+
+	// The "Show more comments" request, kept apart from the first load above.
+	let hasMoreComments = $state(false);
+	let loadingMoreComments = $state(false);
+	let loadMoreFailed = $state(false);
 
 	let body = $state('');
 	let submitting = $state(false);
@@ -60,11 +65,41 @@
 				loadFailed = true;
 				return;
 			}
-			comments = await response.json();
+			const page: PostCommentPage = await response.json();
+			comments = page.comments;
+			hasMoreComments = page.hasMore;
 		} catch {
 			loadFailed = true;
 		} finally {
 			loading = false;
+		}
+	}
+
+	// Separate state from loadComments, so a failure here leaves the list showing.
+	async function loadMoreComments() {
+		const oldestShownComment = comments[comments.length - 1];
+		if (!oldestShownComment) {
+			return;
+		}
+
+		loadingMoreComments = true;
+		loadMoreFailed = false;
+		try {
+			const query = new URLSearchParams({
+				beforeId: String(oldestShownComment.id)
+			});
+			const response = await fetch(`/community/posts/${postId}/comments?${query}`);
+			if (!response.ok) {
+				loadMoreFailed = true;
+				return;
+			}
+			const page: PostCommentPage = await response.json();
+			comments.push(...page.comments);
+			hasMoreComments = page.hasMore;
+		} catch {
+			loadMoreFailed = true;
+		} finally {
+			loadingMoreComments = false;
 		}
 	}
 
@@ -438,6 +473,23 @@
 				</li>
 			{/each}
 		</ul>
+	{/if}
+
+	{#if loadMoreFailed}
+		<p class="status">
+			Couldn't load more comments.
+			<button type="button" class="link-button" onclick={loadMoreComments}>Try again</button>
+		</p>
+	{:else if hasMoreComments}
+		<div>
+			<button
+				type="button"
+				class="link-button"
+				disabled={loadingMoreComments}
+				onclick={loadMoreComments}
+				>{loadingMoreComments ? 'Loading…' : 'Show more comments'}</button
+			>
+		</div>
 	{/if}
 
 	{#if loading}
