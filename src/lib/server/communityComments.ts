@@ -4,7 +4,7 @@ import { therapist, user } from '$lib/server/db/schema';
 import { communityComment } from '$lib/server/db/community.schema';
 import { isCommunityMember } from '$lib/server/communityMembership';
 import { findVisiblePost, parsePostId } from '$lib/server/communityLikes';
-import { communityCommentRatelimit } from '$lib/server/rateLimit';
+import { communityCommentEditRatelimit, communityCommentRatelimit } from '$lib/server/rateLimit';
 import type { PostComment, PostCommentThread } from '$lib/types/community';
 
 // Writing and reading comments on community posts. Plan: docs/community_post_comments_plan.md.
@@ -19,6 +19,22 @@ export type AddCommentResult =
 // Postgres text columns reject NUL, which would otherwise surface as a 500
 function containsNulCharacter(text: string): boolean {
 	return text.includes('\u0000');
+}
+
+// Returns why a comment body can't be saved (trimmed length 1 to 2000, no NUL character), or null
+// when it is fine. Used by addComment and editComment.
+function checkCommentBody(rawBody: string): string | null {
+	const body = rawBody.trim();
+	if (body.length === 0) {
+		return 'Write something before posting your comment';
+	}
+	if (body.length > MAX_COMMENT_LENGTH) {
+		return `Comments can be at most ${MAX_COMMENT_LENGTH} characters`;
+	}
+	if (containsNulCharacter(body)) {
+		return "Your comment contains a character that can't be saved";
+	}
+	return null;
 }
 
 function refuse(status: 400 | 403 | 404 | 429, message: string): AddCommentResult {
@@ -82,16 +98,11 @@ export async function addComment(
 		parentCommentId = parent.id;
 	}
 
+	const bodyProblem = checkCommentBody(rawBody);
+	if (bodyProblem !== null) {
+		return refuse(400, bodyProblem);
+	}
 	const body = rawBody.trim();
-	if (body.length === 0) {
-		return refuse(400, 'Write something before posting your comment');
-	}
-	if (body.length > MAX_COMMENT_LENGTH) {
-		return refuse(400, `Comments can be at most ${MAX_COMMENT_LENGTH} characters`);
-	}
-	if (containsNulCharacter(body)) {
-		return refuse(400, "Your comment contains a character that can't be saved");
-	}
 
 	const { success: underRateLimit } = await communityCommentRatelimit.limit(therapistId);
 	if (!underRateLimit) {
@@ -116,7 +127,8 @@ export async function addComment(
 		slug: commenter.slug,
 		body,
 		createdAt: saved.createdAt.toISOString(),
-		isMine: true
+		isMine: true,
+		edited: false
 	};
 	return { ok: true, comment };
 }
@@ -137,7 +149,8 @@ export async function listComments(
 			slug: therapist.slug,
 			body: communityComment.body,
 			createdAt: communityComment.createdAt,
-			commenterId: communityComment.commenterId
+			commenterId: communityComment.commenterId,
+			editedAt: communityComment.editedAt
 		})
 		.from(communityComment)
 		.innerJoin(therapist, eq(therapist.id, communityComment.commenterId))
@@ -161,7 +174,8 @@ export async function listComments(
 			slug: row.slug,
 			body: row.body,
 			createdAt: row.createdAt.toISOString(),
-			isMine: row.commenterId === viewerTherapistId
+			isMine: row.commenterId === viewerTherapistId,
+			edited: row.editedAt !== null
 		};
 
 		if (row.parentCommentId === null) {
@@ -219,4 +233,63 @@ export async function deleteComment(
 	}
 
 	return { ok: true };
+}
+
+export type EditCommentResult =
+	| { ok: true; id: number; body: string; editedAt: string }
+	| { ok: false; status: 400 | 403 | 404 | 429; message: string };
+
+function refuseEdit(status: 400 | 403 | 404 | 429, message: string): EditCommentResult {
+	return { ok: false, status, message };
+}
+
+// Changes the text of one of your own comments, after every check, in this order: community member
+// (403), valid comment id (400), body 1 to 2000 characters once trimmed with no NUL character (400),
+// rate limit (429), then one update that only matches your own comment that isn't hidden (404 when
+// it is missing, hidden or isn't yours, the same message, so it never reveals other people's
+// comments). Sets edited_at so the page can show "edited". Used by the `editComment` form action.
+export async function editComment(
+	therapistId: string,
+	rawCommentId: string,
+	rawBody: string
+): Promise<EditCommentResult> {
+	const isMember = await isCommunityMember(therapistId);
+	if (!isMember) {
+		return refuseEdit(403, 'Join the community first');
+	}
+
+	// comment ids follow the same rules as post ids
+	const commentId = parsePostId(rawCommentId);
+	if (commentId === null) {
+		return refuseEdit(400, 'Invalid comment id');
+	}
+
+	const bodyProblem = checkCommentBody(rawBody);
+	if (bodyProblem !== null) {
+		return refuseEdit(400, bodyProblem);
+	}
+	const body = rawBody.trim();
+
+	const { success: underRateLimit } = await communityCommentEditRatelimit.limit(therapistId);
+	if (!underRateLimit) {
+		return refuseEdit(429, "You're editing too quickly. Please wait a minute and try again.");
+	}
+
+	const updatedRows = await db
+		.update(communityComment)
+		.set({ body, editedAt: new Date() })
+		.where(
+			and(
+				eq(communityComment.id, commentId),
+				eq(communityComment.commenterId, therapistId),
+				isNull(communityComment.hiddenAt)
+			)
+		)
+		.returning({ body: communityComment.body, editedAt: communityComment.editedAt });
+	if (updatedRows.length === 0) {
+		return refuseEdit(404, 'Comment not found');
+	}
+
+	const updated = updatedRows[0];
+	return { ok: true, id: commentId, body: updated.body, editedAt: updated.editedAt!.toISOString() };
 }

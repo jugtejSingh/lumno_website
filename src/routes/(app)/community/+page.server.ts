@@ -2,7 +2,7 @@ import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 import { listLatestPosts } from '$lib/server/communityPosts';
 import { setPostLike } from '$lib/server/communityLikes';
-import { addComment, deleteComment } from '$lib/server/communityComments';
+import { addComment, deleteComment, editComment } from '$lib/server/communityComments';
 import { countLikesByPostId, type PostLikes } from '$lib/server/communityLikeCounts';
 import type { FeedPost, LatestPost } from '$lib/types/community';
 
@@ -123,5 +123,19 @@ export const actions: Actions = {
 			return fail(result.status, { commentMessage: result.message });
 		}
 		return { deleted: true };
+	},
+	// Plan: docs/community_post_comments_plan.md, flow 5. Changes the text of your own comment. On
+	// failure the page gets `commentMessage` to show.
+	editComment: async (event) => {
+		const therapistId = event.locals.therapistId!;
+		const formData = await event.request.formData();
+		const rawCommentId = readTextField(formData, 'commentId');
+		const rawBody = readTextField(formData, 'body');
+
+		const result = await editComment(therapistId, rawCommentId, rawBody);
+		if (!result.ok) {
+			return fail(result.status, { commentMessage: result.message });
+		}
+		return { editedComment: { id: result.id, body: result.body, editedAt: result.editedAt } };
 	}
 };

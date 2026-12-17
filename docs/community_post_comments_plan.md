@@ -15,9 +15,9 @@ database stage is likely skipped in most flows.
 | - | ---- |
 | 1 | Write a comment and see the post's comments. Committed (`32371b6`) |
 | 2 | Delete your own comment. Committed (`a3b9be2`, `90b062b`) |
-| 3 | **Replies (one level)** |
+| 3 | Replies (one level). Committed (`0346e06`) |
 | 4 | "Show more" for posts with many comments |
-| 5 | Edit your own comment |
+| 5 | Edit your own comment (doing before flow 4) |
 
 Only flow 1 is planned in detail below. Dropped for now: comment likes, notifications, comment count.
 
@@ -159,6 +159,51 @@ Posting a reply reuses the `comment` action with an optional `parentCommentId` (
   another post, a hidden one or a missing one gives 404; a bad parent id gives 400.
 - The GET nests replies under their comment, oldest first; top-level stays newest first.
 
+## Flow 5: edit your own comment (done before flow 4, your call 2026-12-17). Approved 2026-12-17, option A
+
+### Goal
+
+Your own comments and replies get an "Edit" button. It swaps the text for a box with the current
+text, plus Save and Cancel. Save updates the comment in place; it stays changed after reopening.
+
+### Your answers (2026-12-17)
+
+- Show "· edited" next to the time. No migration: `edited_at` is already in the table.
+- 5 edits a minute per therapist (own limiter, separate from the 10 comments a minute).
+- Hidden comments can't be edited (404). You can't see them anyway.
+
+### Options
+
+- **A. Edit in place (recommended):** a small form under the comment, `?/editComment` action,
+  same pattern as Delete.
+  - Pro: matches comments and replies already; no modal.
+  - Con: one more state in `PostComments.svelte` (which comment is being edited).
+- **B. Edit in a modal.**
+  - Con: more code, and the comment box is short text anyway.
+
+### Stages (option A)
+
+| Stage | File | Change |
+| ----- | ---- | ------ |
+| Database | none | Skipped: `edited_at` exists. |
+| Backend | `src/lib/server/communityComments.ts` | Pull the body checks out of `addComment` into `checkCommentBody(rawBody)` (trimmed 1-2000, no NUL), so both use the same rules. New `editComment(therapistId, rawCommentId, rawBody)`: member (403) → valid id (400) → body (400) → rate limit (429) → one `UPDATE … SET body, edited_at = now() WHERE id AND commenter_id = you AND hidden_at IS NULL RETURNING …`; no row → 404. Returns `{ ok, body, editedAt }`. `listComments` adds `edited` to each comment. |
+| | `src/lib/server/rateLimit.ts` | `communityCommentEditRatelimit`: 5 per minute per therapist. |
+| | `src/lib/types/community.ts` | `PostComment` gets `edited: boolean`. |
+| | `src/routes/(app)/community/+page.server.ts` | `editComment` action: reads `commentId` and `body`, returns `{ editedComment }` or `fail(status, { commentMessage })`. `comment` action returns `edited: false`. |
+| Frontend | `src/lib/components/Community/PostComments.svelte` | "Edit" next to Delete on your own comments and replies. One edit box open at a time; Cancel or a successful Save closes it and shows the new text with "· edited". Same as the reply box: textarea with `required` and `maxlength="2000"`, Cancel as a link button, Save disabled only while sending, error under the box (`role="alert"`). "· edited" after the time, like `PostHeader`. |
+
+### Decisions I'd make, and risks
+
+- No edit history: the old text is overwritten.
+- Saving the same text still marks it edited. Fine for a prototype.
+
+### Tests for later
+
+- Editing your own comment saves the new body and `edited_at`; someone else's, a missing or a
+  hidden one gives 404; empty, 2001 characters or NUL gives 400; a 6th edit in a minute gives 429
+  and doesn't save; a non-member gets 403.
+- `listComments` returns `edited` true only for edited comments.
+
 ## Reviews
 
 ### Flow 1 backend review (2026-12-16)
@@ -262,3 +307,14 @@ Checked and fine: reply posting (success, redirect, failure, sending flag), one 
 3. **Nit, line 299:** `<li class="comment">` around the row makes reply rows only as wide as their
    text. Fix: a plain `<li>`.
 4. **Nit, lines 236-240:** Reply has no `aria-expanded` and focus doesn't move to the reply box.
+
+### Flow 5 backend review (2026-12-17)
+
+No bugs or security holes. Checked: `addComment` unchanged after the `checkCommentBody` split;
+`editComment` check order; the UPDATE only matches your own non-hidden comment; one 404 message
+for missing, hidden and not yours; length/NUL rules refuse before the DB check would; `edited` set
+on comments and replies; action return shape; `npm run check` 0 errors.
+
+1. **Nit (this stage), `communityComments.ts:29`:** the shared empty-body message says "Write
+   something before posting your comment", which editing reuses. Reachable by saving only spaces
+   (`required` lets them through, like the reply box). Fix: a neutral "Your comment can't be empty".
