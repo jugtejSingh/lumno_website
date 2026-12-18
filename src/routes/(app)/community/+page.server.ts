@@ -138,8 +138,7 @@ export const actions: Actions = {
 		}
 		return { editedComment: { id: result.id, body: result.body, editedAt: result.editedAt } };
 	},
-	// Plan: docs/community_edit_post_plan.md. Changes the text of your own post. On failure the
-	// page gets `postMessage` to show.
+	// Changes the text of your own post. On failure the page gets `postMessage` to show.
 	editPost: async (event) => {
 		const therapistId = event.locals.therapistId!;
 		const formData = await event.request.formData();

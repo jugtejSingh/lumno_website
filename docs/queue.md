@@ -4,10 +4,7 @@ Updated 2026-12-18.
 
 ## In progress
 
-- [ ] Edit your own post (`docs/community_edit_post_plan.md`):
-  - [x] Database: skipped (`edited_at` already exists on `community_post`)
-  - [x] Backend: approved (text-only)
-  - [ ] Frontend: written, waiting for review
+(nothing)
 
 ## Up next
 
@@ -15,6 +12,11 @@ Updated 2026-12-18.
 
 ## Done
 
+- [x] Community post known problems: NUL check on post create, `/community/media/<id>` permanent
+      redirect route, locked `community/final/...` media copies, and real S3/Supabase upload error
+      messages
+- [x] Edit your own post: `editPost` action, inline edit in `PostCard`, and `edited` indicator
+      (plan doc deleted)
 - [x] Delete your own post: hard delete + S3 media cleanup, `deletePost` action, and `PostCard`
       Delete button (plan doc deleted)
 

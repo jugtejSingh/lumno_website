@@ -4,15 +4,17 @@ What posts still need. Groups come after all of it. This replaces the old posts,
 comments docs, which were deleted on 2026-12-18. The open items and tests from those docs are
 copied below so nothing is lost.
 
-**Built so far:** create posts (text plus up to 4 photos or videos, 30 MB in total), the feed,
-likes (all 4 flows), and comments (write, delete, one level of replies, edit, "Show more").
+**Built so far:** create posts (text plus up to 4 photos or videos, 30 MB in total), delete and
+edit your own posts, the feed, likes (all 4 flows), and comments (write, delete, one level of
+replies, edit, "Show more").
 
 ## 1. Missing post features
 
 - [x] **Delete your own post.** Hard-deletes the post (cascading likes, comments, media rows,
       and reports) and deletes attached S3 media objects best-effort (`deletePost` action +
       `PostCard` Delete button).
-- [ ] **Edit your own post.** Nothing exists for it. Needs an `edited_at` column.
+- [x] **Edit your own post.** Edits the post's text in place (`editPost` action + `PostCard`
+      inline edit + `edited` label via existing `edited_at` column).
 - [ ] **Report a post or comment.** The `community_report` table exists but nothing uses it.
 - [ ] **Moderators hide a post or comment.** `hidden_at` is filtered everywhere but never set.
 - [ ] **Like a comment.** The `community_comment_like` table exists (dropped 2026-12-16).
@@ -73,6 +75,9 @@ Blocker: the local test database can't be reached (`tests/integration/global-set
 - **Delete a post:** hard-deletes yours and cascades likes/comments/media rows; someone
   else's or a missing post gives 404; bad id gives 400; non-member gives 403; your own hidden post
   can still be deleted.
+- **Edit a post:** saves trimmed body and `edited_at`; empty body refused on text-only post and
+  allowed on media post; someone else's, missing, hidden or deleted gives 404; bad id or NUL
+  gives 400; non-member gives 403; `429` doesn't save.
 - **Write a comment:** 403 / 400 / 404 / 429 cases; an empty or 2001-character body gives 400;
   success saves one row.
 - **List comments:** newest first; hidden and deleted comments left out; a non-member gets 403.
