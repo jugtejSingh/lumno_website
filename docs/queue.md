@@ -8,7 +8,7 @@ Updated 2026-12-18.
 
 ## Up next
 
-(nothing)
+- [ ] Community groups (`docs/community_groups_plan.md`, schema in `docs/community_groups_schema.md`)
 
 ## Done
 
