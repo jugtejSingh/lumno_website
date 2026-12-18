@@ -3,10 +3,19 @@ import { and, asc, eq, inArray, isNull, like, or, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { communityGroup, communityGroupMember } from '$lib/server/db/community.schema';
 import { isCommunityMember } from '$lib/server/communityMembership';
+import { parsePostId } from '$lib/server/communityLikes';
 import { canViewGroupContent, groupRole } from '$lib/server/community/permissions';
-import { communityGroupCreateRatelimit } from '$lib/server/rateLimit';
+import {
+	communityGroupCreateRatelimit,
+	communityGroupMembershipRatelimit
+} from '$lib/server/rateLimit';
 import { isUniqueViolation } from '$lib/server/dbErrors';
-import type { CommunityGroupDetail, CommunityGroupSummary } from '$lib/types/community';
+import type {
+	CommunityGroupDetail,
+	CommunityGroupSummary,
+	GroupMembershipStatus,
+	GroupRole
+} from '$lib/types/community';
 
 // Community groups: directory queries, single-group lookup, and creation.
 // Design: docs/community_groups_schema.md & docs/community_groups_plan.md.
@@ -447,4 +456,188 @@ export async function createGroup(
 	}
 
 	throw new Error('Could not allocate a unique group slug');
+}
+
+export type GroupMembershipActionResult =
+	| {
+			ok: true;
+			groupId: number;
+			status: GroupMembershipStatus;
+			role: GroupRole;
+			memberCount: number;
+	  }
+	| { ok: false; status: 400 | 403 | 404 | 429; message: string };
+
+function refuseMembership(
+	status: 400 | 403 | 404 | 429,
+	message: string
+): GroupMembershipActionResult {
+	return { ok: false, status, message };
+}
+
+async function checkMembershipPreconditions(
+	therapistId: string,
+	rawGroupId: string
+): Promise<{ ok: true; groupId: number } | GroupMembershipActionResult> {
+	const isMember = await isCommunityMember(therapistId);
+	if (!isMember) {
+		return refuseMembership(403, 'Join the community first');
+	}
+
+	const groupId = parsePostId(rawGroupId);
+	if (groupId === null) {
+		return refuseMembership(400, 'Invalid group id');
+	}
+
+	const { success: underRateLimit } = await communityGroupMembershipRatelimit.limit(therapistId);
+	if (!underRateLimit) {
+		return refuseMembership(
+			429,
+			"You're doing that too quickly. Please wait a minute and try again."
+		);
+	}
+
+	return { ok: true, groupId };
+}
+
+type GroupTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function findVisibleGroupInTx(tx: GroupTx, groupId: number): Promise<boolean> {
+	const [groupRow] = await tx
+		.select({ id: communityGroup.id })
+		.from(communityGroup)
+		.where(
+			and(
+				eq(communityGroup.id, groupId),
+				isNull(communityGroup.deletedAt),
+				isNull(communityGroup.hiddenAt)
+			)
+		);
+	return Boolean(groupRow);
+}
+
+async function findMembershipInTx(tx: GroupTx, groupId: number, therapistId: string) {
+	const [row] = await tx
+		.select({
+			role: communityGroupMember.role,
+			status: communityGroupMember.status
+		})
+		.from(communityGroupMember)
+		.where(
+			and(
+				eq(communityGroupMember.groupId, groupId),
+				eq(communityGroupMember.therapistId, therapistId)
+			)
+		);
+	return row ?? null;
+}
+
+async function countActiveMembersInTx(tx: GroupTx, groupId: number): Promise<number> {
+	const [countRow] = await tx
+		.select({ memberCount: sql<number>`count(*)::int` })
+		.from(communityGroupMember)
+		.where(
+			and(eq(communityGroupMember.groupId, groupId), eq(communityGroupMember.status, 'active'))
+		);
+	return countRow?.memberCount ?? 0;
+}
+
+// Joins a visible public group, or reactivates a `left`, `removed`, or `away` membership as a
+// regular `member`. Refuses `banned` therapists (`403`). Safe to repeat if already `active`.
+export async function joinGroup(
+	therapistId: string,
+	rawGroupId: string
+): Promise<GroupMembershipActionResult> {
+	const pre = await checkMembershipPreconditions(therapistId, rawGroupId);
+	if (!('groupId' in pre)) {
+		return pre;
+	}
+	const { groupId } = pre;
+
+	return db.transaction(async (tx) => {
+		if (!(await findVisibleGroupInTx(tx, groupId))) {
+			return refuseMembership(404, 'Group not found');
+		}
+
+		const existing = await findMembershipInTx(tx, groupId, therapistId);
+		if (existing?.status === 'banned') {
+			return refuseMembership(403, "You've been banned from this group");
+		}
+
+		let role: GroupRole = 'member';
+		if (!existing) {
+			await tx.insert(communityGroupMember).values({
+				groupId,
+				therapistId,
+				role: 'member',
+				status: 'active'
+			});
+		} else if (existing.status === 'active') {
+			role = existing.role;
+		} else {
+			const now = new Date();
+			await tx
+				.update(communityGroupMember)
+				.set({ status: 'active', role: 'member', joinedAt: now, updatedAt: now })
+				.where(
+					and(
+						eq(communityGroupMember.groupId, groupId),
+						eq(communityGroupMember.therapistId, therapistId)
+					)
+				);
+		}
+
+		return {
+			ok: true,
+			groupId,
+			status: 'active',
+			role,
+			memberCount: await countActiveMembersInTx(tx, groupId)
+		};
+	});
+}
+
+// Leaves a visible group (`status = 'left'`, `role = 'member'`). Refuses the current `founder`
+// until they hand over the role first. Posts and comments in the group stay visible.
+export async function leaveGroup(
+	therapistId: string,
+	rawGroupId: string
+): Promise<GroupMembershipActionResult> {
+	const pre = await checkMembershipPreconditions(therapistId, rawGroupId);
+	if (!('groupId' in pre)) {
+		return pre;
+	}
+	const { groupId } = pre;
+
+	return db.transaction(async (tx) => {
+		if (!(await findVisibleGroupInTx(tx, groupId))) {
+			return refuseMembership(404, 'Group not found');
+		}
+
+		const existing = await findMembershipInTx(tx, groupId, therapistId);
+		if (existing?.status === 'active') {
+			if (existing.role === 'founder') {
+				return refuseMembership(400, 'Hand over the founder role before leaving this group');
+			}
+			await tx
+				.update(communityGroupMember)
+				.set({ status: 'left', role: 'member', updatedAt: new Date() })
+				.where(
+					and(
+						eq(communityGroupMember.groupId, groupId),
+						eq(communityGroupMember.therapistId, therapistId)
+					)
+				);
+		} else if (existing?.status !== 'left') {
+			return refuseMembership(400, "You aren't a member of this group");
+		}
+
+		return {
+			ok: true,
+			groupId,
+			status: 'left',
+			role: 'member',
+			memberCount: await countActiveMembersInTx(tx, groupId)
+		};
+	});
 }

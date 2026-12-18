@@ -1,6 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { createGroup, listCommunityGroupsDirectory } from '$lib/server/communityGroups';
+import { createGroup, joinGroup, listCommunityGroupsDirectory } from '$lib/server/communityGroups';
 
 function readTextField(formData: FormData, fieldName: string): string {
 	const value = formData.get(fieldName);
@@ -30,5 +30,24 @@ export const actions: Actions = {
 		}
 
 		redirect(303, `/community/g/${result.group.slug}`);
+	},
+	joinGroup: async ({ locals, request }) => {
+		const therapistId = locals.therapistId!;
+		const formData = await request.formData();
+		const rawGroupId = readTextField(formData, 'groupId');
+
+		const result = await joinGroup(therapistId, rawGroupId);
+		if (!result.ok) {
+			return fail(result.status, { joinGroupError: result.message });
+		}
+
+		return {
+			joinedGroup: {
+				groupId: result.groupId,
+				status: result.status,
+				role: result.role,
+				memberCount: result.memberCount
+			}
+		};
 	}
 };

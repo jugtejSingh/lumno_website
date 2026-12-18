@@ -37,7 +37,8 @@ vi.mock('$lib/server/rateLimit', () => ({
 	communityLikeRatelimit: { limit: vi.fn(async () => ({ success: true })) },
 	communityCommentRatelimit: { limit: vi.fn(async () => ({ success: true })) },
 	communityCommentEditRatelimit: { limit: vi.fn(async () => ({ success: true })) },
-	communityGroupCreateRatelimit: { limit: vi.fn(async () => ({ success: true })) }
+	communityGroupCreateRatelimit: { limit: vi.fn(async () => ({ success: true })) },
+	communityGroupMembershipRatelimit: { limit: vi.fn(async () => ({ success: true })) }
 }));
 
 vi.mock('$lib/server/storage', () => ({

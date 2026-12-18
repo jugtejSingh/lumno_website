@@ -101,3 +101,10 @@ export const communityGroupCreateRatelimit = new Ratelimit({
 	limiter: Ratelimit.fixedWindow(5, '1 h'),
 	prefix: 'ratelimit:community-group-create'
 });
+
+// Community group join/leave: 10 a minute, keyed by therapist id. Stops rapid join/leave flapping.
+export const communityGroupMembershipRatelimit = new Ratelimit({
+	redis,
+	limiter: Ratelimit.slidingWindow(10, '60 s'),
+	prefix: 'ratelimit:community-group-membership'
+});

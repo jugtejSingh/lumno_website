@@ -34,7 +34,8 @@ vi.mock('$lib/server/rateLimit', () => ({
 	communityCommentRatelimit: { limit: vi.fn(async () => ({ success: true })) },
 	communityCommentEditRatelimit: { limit: vi.fn(async () => ({ success: true })) },
 	communityPostEditRatelimit: { limit: vi.fn(async () => ({ success: true })) },
-	communityGroupCreateRatelimit: { limit: vi.fn(async () => ({ success: true })) }
+	communityGroupCreateRatelimit: { limit: vi.fn(async () => ({ success: true })) },
+	communityGroupMembershipRatelimit: { limit: vi.fn(async () => ({ success: true })) }
 }));
 
 const { deletePost } = await import('../../src/lib/server/communityPosts');

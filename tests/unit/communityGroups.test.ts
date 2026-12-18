@@ -1,21 +1,27 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { isActionFailure, isRedirect } from '@sveltejs/kit';
 
-const { isCommunityMemberMock, groupCreateLimitMock, selectMock, transactionMock } = vi.hoisted(
-	() => ({
-		isCommunityMemberMock: vi.fn<(therapistId: string) => Promise<boolean>>(),
-		groupCreateLimitMock: vi.fn<() => Promise<{ success: boolean }>>(),
-		selectMock: vi.fn(),
-		transactionMock: vi.fn()
-	})
-);
+const {
+	isCommunityMemberMock,
+	groupCreateLimitMock,
+	groupMembershipLimitMock,
+	selectMock,
+	transactionMock
+} = vi.hoisted(() => ({
+	isCommunityMemberMock: vi.fn<(therapistId: string) => Promise<boolean>>(),
+	groupCreateLimitMock: vi.fn<() => Promise<{ success: boolean }>>(),
+	groupMembershipLimitMock: vi.fn<() => Promise<{ success: boolean }>>(),
+	selectMock: vi.fn(),
+	transactionMock: vi.fn()
+}));
 
 vi.mock('$lib/server/communityMembership', () => ({
 	isCommunityMember: isCommunityMemberMock
 }));
 
 vi.mock('$lib/server/rateLimit', () => ({
-	communityGroupCreateRatelimit: { limit: groupCreateLimitMock }
+	communityGroupCreateRatelimit: { limit: groupCreateLimitMock },
+	communityGroupMembershipRatelimit: { limit: groupMembershipLimitMock }
 }));
 
 vi.mock('$lib/server/db', () => ({
@@ -28,6 +34,8 @@ vi.mock('$lib/server/db', () => ({
 const {
 	createGroup,
 	findGroupBySlug,
+	joinGroup,
+	leaveGroup,
 	listCommunityGroupsDirectory,
 	listJoinedGroups,
 	parseGroupTags,
@@ -64,6 +72,7 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	isCommunityMemberMock.mockResolvedValue(true);
 	groupCreateLimitMock.mockResolvedValue({ success: true });
+	groupMembershipLimitMock.mockResolvedValue({ success: true });
 });
 
 describe('slugifyGroupName & pickAvailableSlug', () => {
@@ -472,5 +481,247 @@ describe('/community/groups createGroup action & /community/g/[slug] load', () =
 				params: { slug: 'missing' }
 			} as unknown as Parameters<typeof groupDetailPage.load>[0])
 		).rejects.toMatchObject({ status: 404 });
+	});
+});
+
+type MembershipTxConfig = {
+	groupExists?: boolean;
+	existing?: {
+		role: 'founder' | 'admin' | 'member';
+		status: 'active' | 'left' | 'away' | 'removed' | 'banned';
+	} | null;
+	memberCountAfter?: number;
+};
+
+function mockMembershipTransaction(config: MembershipTxConfig) {
+	const writes: { kind: 'insert' | 'update'; values: Record<string, unknown> }[] = [];
+	transactionMock.mockImplementationOnce(async (fn: (tx: unknown) => Promise<unknown>) => {
+		let selectStep = 0;
+		const tx = {
+			select: () => ({
+				from: () => ({
+					where: async () => {
+						selectStep += 1;
+						if (selectStep === 1) {
+							return config.groupExists === false ? [] : [{ id: 10 }];
+						}
+						if (selectStep === 2) {
+							return config.existing ? [config.existing] : [];
+						}
+						return [{ memberCount: config.memberCountAfter ?? 0 }];
+					}
+				})
+			}),
+			insert: () => ({
+				values: async (vals: Record<string, unknown>) => {
+					writes.push({ kind: 'insert', values: vals });
+				}
+			}),
+			update: () => ({
+				set: (vals: Record<string, unknown>) => ({
+					where: async () => {
+						writes.push({ kind: 'update', values: vals });
+					}
+				})
+			})
+		};
+		return fn(tx);
+	});
+	return writes;
+}
+
+function makeGroupMembershipActionEvent(therapistId: string, groupId?: string) {
+	const form = new FormData();
+	if (groupId !== undefined) {
+		form.set('groupId', groupId);
+	}
+	const request = new Request('http://localhost/community/g/test', {
+		method: 'POST',
+		body: form
+	});
+	return { locals: { therapistId }, request };
+}
+
+describe('joinGroup & leaveGroup', () => {
+	it('returns 403 for non-members and 400 for invalid group ids', async () => {
+		isCommunityMemberMock.mockResolvedValueOnce(false);
+		expect(await joinGroup('therapist-1', '10')).toEqual({
+			ok: false,
+			status: 403,
+			message: 'Join the community first'
+		});
+		expect(await leaveGroup('therapist-1', 'abc')).toEqual({
+			ok: false,
+			status: 400,
+			message: 'Invalid group id'
+		});
+		expect(transactionMock).not.toHaveBeenCalled();
+	});
+
+	it('returns 429 when membership rate limit is exceeded', async () => {
+		groupMembershipLimitMock.mockResolvedValueOnce({ success: false });
+
+		const result = await joinGroup('therapist-1', '10');
+		expect(result).toEqual({
+			ok: false,
+			status: 429,
+			message: "You're doing that too quickly. Please wait a minute and try again."
+		});
+		expect(transactionMock).not.toHaveBeenCalled();
+	});
+
+	it('returns 404 when the group is missing, deleted, or hidden', async () => {
+		mockMembershipTransaction({ groupExists: false });
+		expect(await joinGroup('therapist-1', '10')).toEqual({
+			ok: false,
+			status: 404,
+			message: 'Group not found'
+		});
+
+		mockMembershipTransaction({ groupExists: false });
+		expect(await leaveGroup('therapist-1', '10')).toEqual({
+			ok: false,
+			status: 404,
+			message: 'Group not found'
+		});
+	});
+
+	it('refuses banned users when trying to join', async () => {
+		const writes = mockMembershipTransaction({
+			existing: { role: 'member', status: 'banned' }
+		});
+
+		const result = await joinGroup('therapist-1', '10');
+		expect(result).toEqual({
+			ok: false,
+			status: 403,
+			message: "You've been banned from this group"
+		});
+		expect(writes).toHaveLength(0);
+	});
+
+	it('inserts active member on first join and reactivates left/removed rows as member', async () => {
+		const firstWrites = mockMembershipTransaction({ existing: null, memberCountAfter: 5 });
+		expect(await joinGroup('therapist-1', '10')).toEqual({
+			ok: true,
+			groupId: 10,
+			status: 'active',
+			role: 'member',
+			memberCount: 5
+		});
+		expect(firstWrites[0]).toEqual({
+			kind: 'insert',
+			values: { groupId: 10, therapistId: 'therapist-1', role: 'member', status: 'active' }
+		});
+
+		const rejoinWrites = mockMembershipTransaction({
+			existing: { role: 'member', status: 'left' },
+			memberCountAfter: 6
+		});
+		expect(await joinGroup('therapist-1', '10')).toEqual({
+			ok: true,
+			groupId: 10,
+			status: 'active',
+			role: 'member',
+			memberCount: 6
+		});
+		expect(rejoinWrites[0].kind).toBe('update');
+		expect(rejoinWrites[0].values).toMatchObject({ status: 'active', role: 'member' });
+	});
+
+	it('is idempotent when joining a group you are already active in, keeping your role', async () => {
+		const writes = mockMembershipTransaction({
+			existing: { role: 'founder', status: 'active' },
+			memberCountAfter: 4
+		});
+
+		expect(await joinGroup('therapist-1', '10')).toEqual({
+			ok: true,
+			groupId: 10,
+			status: 'active',
+			role: 'founder',
+			memberCount: 4
+		});
+		expect(writes).toHaveLength(0);
+	});
+
+	it('refuses a founder trying to leave before handing over the role', async () => {
+		const writes = mockMembershipTransaction({
+			existing: { role: 'founder', status: 'active' }
+		});
+
+		expect(await leaveGroup('therapist-1', '10')).toEqual({
+			ok: false,
+			status: 400,
+			message: 'Hand over the founder role before leaving this group'
+		});
+		expect(writes).toHaveLength(0);
+	});
+
+	it('sets left and resets role to member when an admin or member leaves', async () => {
+		const writes = mockMembershipTransaction({
+			existing: { role: 'admin', status: 'active' },
+			memberCountAfter: 3
+		});
+
+		expect(await leaveGroup('therapist-1', '10')).toEqual({
+			ok: true,
+			groupId: 10,
+			status: 'left',
+			role: 'member',
+			memberCount: 3
+		});
+		expect(writes[0].kind).toBe('update');
+		expect(writes[0].values).toMatchObject({ status: 'left', role: 'member' });
+	});
+
+	it('refuses leaving when never a member or banned, and is idempotent when already left', async () => {
+		mockMembershipTransaction({ existing: null });
+		expect(await leaveGroup('therapist-1', '10')).toEqual({
+			ok: false,
+			status: 400,
+			message: "You aren't a member of this group"
+		});
+
+		const writes = mockMembershipTransaction({
+			existing: { role: 'member', status: 'left' },
+			memberCountAfter: 2
+		});
+		expect(await leaveGroup('therapist-1', '10')).toEqual({
+			ok: true,
+			groupId: 10,
+			status: 'left',
+			role: 'member',
+			memberCount: 2
+		});
+		expect(writes).toHaveLength(0);
+	});
+
+	it('wires joinGroup and leaveGroup form actions on both routes', async () => {
+		mockMembershipTransaction({ existing: null, memberCountAfter: 8 });
+		const dirJoinResult = await groupsPage.actions.joinGroup(
+			makeGroupMembershipActionEvent('therapist-1', '10') as unknown as Parameters<
+				typeof groupsPage.actions.joinGroup
+			>[0]
+		);
+		expect(dirJoinResult).toEqual({
+			joinedGroup: { groupId: 10, status: 'active', role: 'member', memberCount: 8 }
+		});
+
+		mockMembershipTransaction({
+			existing: { role: 'founder', status: 'active' }
+		});
+		const detailLeaveFail = await groupDetailPage.actions.leaveGroup(
+			makeGroupMembershipActionEvent('therapist-1', '10') as unknown as Parameters<
+				typeof groupDetailPage.actions.leaveGroup
+			>[0]
+		);
+		expect(isActionFailure(detailLeaveFail)).toBe(true);
+		if (isActionFailure(detailLeaveFail)) {
+			expect(detailLeaveFail.status).toBe(400);
+			expect(detailLeaveFail.data).toEqual({
+				groupMessage: 'Hand over the founder role before leaving this group'
+			});
+		}
 	});
 });
