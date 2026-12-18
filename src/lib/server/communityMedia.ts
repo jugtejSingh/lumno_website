@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { headObject, presignedPost } from '$lib/server/storage';
+import { copyObject, deleteObject, headObject, presignedPost } from '$lib/server/storage';
+import { logError } from '$lib/server/log';
 import {
 	MAX_MEDIA_BYTES_PER_FILE,
 	MAX_MEDIA_PER_POST,
@@ -40,6 +41,16 @@ export type MediaVerifyError = 'invalid' | 'bad_key' | 'not_uploaded' | 'too_lar
 
 function mediaKeyPrefix(therapistId: string): string {
 	return `community/posts/${therapistId}/`;
+}
+
+function finalMediaKeyPrefix(therapistId: string): string {
+	return `community/final/${therapistId}/`;
+}
+
+export function finalKeyForStagingKey(therapistId: string, stagingKey: string): string {
+	const prefix = mediaKeyPrefix(therapistId);
+	const uuid = stagingKey.slice(prefix.length);
+	return finalMediaKeyPrefix(therapistId) + uuid;
 }
 
 // True only for keys this server made for this therapist: their own prefix plus a UUID.
@@ -157,4 +168,50 @@ export async function verifyUploadedMedia(
 		return { error: 'too_large_total' };
 	}
 	return { media };
+}
+
+export async function deleteMediaKeysBestEffort(keys: string[], context: string): Promise<void> {
+	for (const key of keys) {
+		try {
+			await deleteObject(key);
+		} catch (err) {
+			logError(context, err, { key });
+		}
+	}
+}
+
+export type LockMediaResult =
+	| { ok: true; media: VerifiedMedia[]; stagingKeys: string[]; finalKeys: string[] }
+	| { ok: false; error: 'already_used' };
+
+// Copies verified staging uploads into a locked final prefix (`community/final/...`) that no
+// presigned POST can target, preventing post-verification overwrites during the upload ticket's
+// 5-minute window.
+export async function lockVerifiedMedia(
+	therapistId: string,
+	verifiedMedia: VerifiedMedia[]
+): Promise<LockMediaResult> {
+	const lockedMedia: VerifiedMedia[] = [];
+	const stagingKeys: string[] = [];
+	const finalKeys: string[] = [];
+
+	try {
+		for (const item of verifiedMedia) {
+			const finalKey = finalKeyForStagingKey(therapistId, item.key);
+			const existing = await headObject(finalKey);
+			if (existing !== null) {
+				await deleteMediaKeysBestEffort(finalKeys, 'communityMedia.lockRollback');
+				return { ok: false, error: 'already_used' };
+			}
+			await copyObject(item.key, finalKey);
+			finalKeys.push(finalKey);
+			stagingKeys.push(item.key);
+			lockedMedia.push({ key: finalKey, kind: item.kind });
+		}
+	} catch (err) {
+		await deleteMediaKeysBestEffort(finalKeys, 'communityMedia.lockRollback');
+		throw err;
+	}
+
+	return { ok: true, media: lockedMedia, stagingKeys, finalKeys };
 }

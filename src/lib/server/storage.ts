@@ -2,6 +2,7 @@ import { env } from '$env/dynamic/private';
 import {
 	S3Client,
 	PutObjectCommand,
+	CopyObjectCommand,
 	DeleteObjectCommand,
 	GetObjectCommand,
 	HeadObjectCommand
@@ -44,6 +45,21 @@ export async function putObject(key: string, body: Uint8Array, contentType: stri
 	);
 }
 
+export async function copyObject(sourceKey: string, destinationKey: string): Promise<void> {
+	const bucket = required('S3_BUCKET');
+	const encodedSource = sourceKey
+		.split('/')
+		.map((segment) => encodeURIComponent(segment))
+		.join('/');
+	await s3().send(
+		new CopyObjectCommand({
+			Bucket: bucket,
+			CopySource: `${bucket}/${encodedSource}`,
+			Key: destinationKey
+		})
+	);
+}
+
 export async function deleteObject(key: string): Promise<void> {
 	await s3().send(new DeleteObjectCommand({ Bucket: env.S3_BUCKET, Key: key }));
 }
@@ -58,7 +74,11 @@ export async function signedUrl(key: string, downloadName?: string): Promise<str
 	}
 	return getSignedUrl(
 		s3(),
-		new GetObjectCommand({ Bucket: env.S3_BUCKET, Key: key, ResponseContentDisposition: disposition }),
+		new GetObjectCommand({
+			Bucket: env.S3_BUCKET,
+			Key: key,
+			ResponseContentDisposition: disposition
+		}),
 		{ expiresIn: 60 * 60 }
 	);
 }

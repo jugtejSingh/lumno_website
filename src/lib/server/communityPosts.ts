@@ -5,7 +5,7 @@ import { communityPost, communityPostMedia } from '$lib/server/db/community.sche
 import { isCommunityMember } from '$lib/server/communityMembership';
 import { parsePostId } from '$lib/server/communityLikes';
 import { communityPostEditRatelimit } from '$lib/server/rateLimit';
-import { deleteObject, signedUrl } from '$lib/server/storage';
+import { deleteObject } from '$lib/server/storage';
 import { logError } from '$lib/server/log';
 import type { VerifiedMedia } from '$lib/server/communityMedia';
 import type { LatestPost, LatestPostMedia } from '$lib/types/community';
@@ -17,7 +17,12 @@ const LATEST_POSTS_LIMIT = 20;
 // Same limit as the community_post_body_length check in the database.
 export const MAX_POST_BODY_LENGTH = 5000;
 
-// Media for the given posts, grouped by post id, in display order, with signed S3 URLs.
+export function communityMediaUrl(mediaId: number): string {
+	return `/community/media/${mediaId}`;
+}
+
+// Media for the given posts, grouped by post id, in display order, using permanent app URLs
+// that redirect to fresh signed S3 links so feeds stay working past 1 hour.
 async function loadMediaByPostId(postIds: number[]): Promise<Map<number, LatestPostMedia[]>> {
 	const mediaByPostId = new Map<number, LatestPostMedia[]>();
 	if (postIds.length === 0) {
@@ -26,17 +31,19 @@ async function loadMediaByPostId(postIds: number[]): Promise<Map<number, LatestP
 
 	const mediaRows = await db
 		.select({
+			id: communityPostMedia.id,
 			postId: communityPostMedia.postId,
-			kind: communityPostMedia.kind,
-			s3Key: communityPostMedia.s3Key
+			kind: communityPostMedia.kind
 		})
 		.from(communityPostMedia)
 		.where(inArray(communityPostMedia.postId, postIds))
 		.orderBy(asc(communityPostMedia.postId), asc(communityPostMedia.position));
 
 	for (const mediaRow of mediaRows) {
-		const url = await signedUrl(mediaRow.s3Key);
-		const item: LatestPostMedia = { kind: mediaRow.kind, url };
+		const item: LatestPostMedia = {
+			kind: mediaRow.kind,
+			url: communityMediaUrl(mediaRow.id)
+		};
 
 		let mediaForPost = mediaByPostId.get(mediaRow.postId);
 		if (!mediaForPost) {
@@ -87,22 +94,26 @@ export async function listLatestPosts(): Promise<LatestPost[]> {
 	return posts;
 }
 
-// Post text as it arrives in a request. Returns the trimmed text ('' when it's missing or
-// blank, which is fine for a media-only post), or null when it isn't a string or is too long.
-// Line breaks inside the text are kept. Whether a post has text OR media is checked by the
-// endpoint, since that needs both.
-export function parsePostBody(raw: unknown): string | null {
-	if (raw === undefined || raw === null) {
-		return '';
+export type PostBodyCheck = { ok: true; body: string } | { ok: false; message: string };
+
+// Validates and trims post text (up to MAX_POST_BODY_LENGTH, no NUL character). When
+// allowMissing is true, undefined/null becomes '' (for creating a media-only post).
+export function checkPostBody(rawBody: unknown, allowMissing = false): PostBodyCheck {
+	if (allowMissing && (rawBody === undefined || rawBody === null)) {
+		return { ok: true, body: '' };
 	}
-	if (typeof raw !== 'string') {
-		return null;
+	if (typeof rawBody !== 'string') {
+		return { ok: false, message: `Post text can be at most ${MAX_POST_BODY_LENGTH} characters` };
 	}
-	const trimmed = raw.trim();
-	if (trimmed.length > MAX_POST_BODY_LENGTH) {
-		return null;
+	const body = rawBody.trim();
+	if (body.length > MAX_POST_BODY_LENGTH) {
+		return { ok: false, message: `Post text can be at most ${MAX_POST_BODY_LENGTH} characters` };
 	}
-	return trimmed;
+	// Postgres text columns reject NUL, which would otherwise surface as a 500
+	if (body.includes('\u0000')) {
+		return { ok: false, message: "Your post contains a character that can't be saved" };
+	}
+	return { ok: true, body };
 }
 
 export type PostAuthor = {
@@ -221,21 +232,6 @@ function refuseEdit(status: 400 | 403 | 404 | 429, message: string): EditPostRes
 	return { ok: false, status, message };
 }
 
-function checkEditedPostBody(rawBody: unknown): { body: string } | { message: string } {
-	if (typeof rawBody !== 'string') {
-		return { message: `Post text can be at most ${MAX_POST_BODY_LENGTH} characters` };
-	}
-	const body = rawBody.trim();
-	if (body.length > MAX_POST_BODY_LENGTH) {
-		return { message: `Post text can be at most ${MAX_POST_BODY_LENGTH} characters` };
-	}
-	// Postgres text columns reject NUL, which would otherwise surface as a 500
-	if (body.includes('\u0000')) {
-		return { message: "Your post contains a character that can't be saved" };
-	}
-	return { body };
-}
-
 // Changes the text of one of your own posts, after every check, in this order: community member
 // (403), valid post id (400), body up to 5000 characters once trimmed with no NUL character (400),
 // rate limit (429), then a transaction matching your own non-deleted, non-hidden post (404 when
@@ -257,8 +253,8 @@ export async function editPost(
 		return refuseEdit(400, 'Invalid post id');
 	}
 
-	const bodyCheck = checkEditedPostBody(rawBody);
-	if ('message' in bodyCheck) {
+	const bodyCheck = checkPostBody(rawBody);
+	if (!bodyCheck.ok) {
 		return refuseEdit(400, bodyCheck.message);
 	}
 	const { body } = bodyCheck;

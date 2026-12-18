@@ -23,7 +23,7 @@ export type FeedPost = {
 // likes, comments and images are wired up.
 export type LatestPostMedia = {
 	kind: 'image' | 'video';
-	// signed S3 URL, valid for an hour
+	// permanent route redirecting to a fresh signed S3 URL
 	url: string;
 };
 

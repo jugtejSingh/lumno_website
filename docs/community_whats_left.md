@@ -23,13 +23,17 @@ likes (all 4 flows), and comments (write, delete, one level of replies, edit, "S
 
 ## 2. Known problems
 
-- [ ] A post body with a NUL character (`\u0000`) probably gives a 500. Refuse it with a 400.
-- [ ] Media links expire after 1 hour (`signedUrl` in `storage.ts`), so a feed left open shows
-      blank media. Suggestion: a permanent `/community/media/<id>` route that redirects to a
+- [x] A post body with a NUL character (`\u0000`) probably gives a 500. Refuse it with a 400
+      (`checkPostBody` in `communityPosts.ts`).
+- [x] Media links expire after 1 hour (`signedUrl` in `storage.ts`), so a feed left open shows
+      blank media. Fixed with `/community/media/<id>` redirecting (`302`, `private, no-store`) to a
       fresh signed link.
-- [ ] Mixed media: copy uploads to a locked final location when a post is created, and delete
-      the uploaded files of a refused post.
-- [ ] Show Supabase's real upload error instead of "The file couldn't be uploaded".
+- [x] Mixed media: copy uploads to a locked final location (`community/final/...`) when a post is
+      created and delete staging copies on success. (Refused posts intentionally keep valid staging
+      files so `PostComposer` retries work; configure a bucket lifecycle rule on `community/posts/`
+      to expire abandoned staging uploads.)
+- [x] Show Supabase's real upload error instead of "The file couldn't be uploaded" (`uploadToS3` in
+      `resourceActionClient.ts`).
 
 ## 3. Open review items (pick which to fix)
 

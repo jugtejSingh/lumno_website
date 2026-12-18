@@ -69,8 +69,8 @@ export async function uploadMediaFile(file: File): Promise<{ key: string } | { e
 	}
 
 	const uploaded = await uploadToS3(ticketResult.ticket, file);
-	if (!uploaded) {
-		return { error: "The file couldn't be uploaded. Please try again." };
+	if (!uploaded.ok) {
+		return { error: uploaded.message };
 	}
 	return { key: ticketResult.ticket.key };
 }
