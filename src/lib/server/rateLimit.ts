@@ -94,3 +94,10 @@ export const communityPostEditRatelimit = new Ratelimit({
 	limiter: Ratelimit.slidingWindow(5, '60 s'),
 	prefix: 'ratelimit:community-post-edit'
 });
+
+// Community group creation: 5 an hour, keyed by therapist id. Stops one account spamming groups.
+export const communityGroupCreateRatelimit = new Ratelimit({
+	redis,
+	limiter: Ratelimit.fixedWindow(5, '1 h'),
+	prefix: 'ratelimit:community-group-create'
+});

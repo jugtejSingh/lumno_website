@@ -42,15 +42,23 @@ export type LatestPost = {
 	media: LatestPostMedia[];
 };
 
-// A group as the sidebar card and browse modal show it. Fake data for now.
-export type CommunityGroup = {
+export type GroupRole = 'founder' | 'admin' | 'member';
+export type GroupMembershipStatus = 'active' | 'left' | 'away' | 'removed' | 'banned';
+
+export type CommunityGroupSummary = {
 	id: number;
+	slug: string;
 	name: string;
 	description: string;
+	tags: string[];
 	memberCount: number;
-	privacy: 'public' | 'private';
-	// the viewer's relationship to the group
-	myStatus: 'none' | 'member' | 'requested';
+	myStatus: GroupMembershipStatus | null;
+	myRole: GroupRole | null;
+};
+
+export type CommunityGroupDetail = CommunityGroupSummary & {
+	rules: string | null;
+	createdAt: Date;
 };
 
 // One person in the "who liked this" modal. Plan: docs/community_post_likes_plan.md, flow 4.

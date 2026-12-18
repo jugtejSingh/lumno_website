@@ -34,7 +34,8 @@ vi.mock('$lib/server/rateLimit', () => ({
 	communityLikeRatelimit: { limit: vi.fn(async () => ({ success: true })) },
 	communityCommentRatelimit: { limit: vi.fn(async () => ({ success: true })) },
 	communityCommentEditRatelimit: { limit: vi.fn(async () => ({ success: true })) },
-	communityPostEditRatelimit: { limit: postEditLimitMock }
+	communityPostEditRatelimit: { limit: postEditLimitMock },
+	communityGroupCreateRatelimit: { limit: vi.fn(async () => ({ success: true })) }
 }));
 
 const { editPost, listLatestPosts, MAX_POST_BODY_LENGTH } =

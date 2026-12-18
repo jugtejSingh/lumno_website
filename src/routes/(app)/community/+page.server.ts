@@ -1,6 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 import { deletePost, editPost, listLatestPosts } from '$lib/server/communityPosts';
+import { listJoinedGroups } from '$lib/server/communityGroups';
 import { setPostLike } from '$lib/server/communityLikes';
 import { addComment, deleteComment, editComment } from '$lib/server/communityComments';
 import { countLikesByPostId, type PostLikes } from '$lib/server/communityLikeCounts';
@@ -44,7 +45,10 @@ export const load: PageServerLoad = async ({ parent, locals }) => {
 	const viewerTherapistId = locals.therapistId!;
 	// slugs are unique, so the same slug means the same therapist
 	const viewerSlug = locals.therapist!.slug;
-	const likesByPostId = await countLikesByPostId(postIds, viewerTherapistId);
+	const [likesByPostId, joinedGroups] = await Promise.all([
+		countLikesByPostId(postIds, viewerTherapistId),
+		listJoinedGroups(viewerTherapistId)
+	]);
 
 	const posts: FeedPost[] = [];
 	for (const latestPost of latestPosts) {
@@ -52,7 +56,7 @@ export const load: PageServerLoad = async ({ parent, locals }) => {
 		const isMine = latestPost.author.slug === viewerSlug;
 		posts.push(toFeedPost(latestPost, likes, isMine));
 	}
-	return { posts };
+	return { posts, joinedGroups };
 };
 
 // The `postId` field of the like/unlike form, as text ('' when it's missing).

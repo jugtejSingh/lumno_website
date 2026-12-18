@@ -2,13 +2,10 @@
 	import Card from '$lib/components/utils/Card.svelte';
 	import Button from '$lib/components/utils/Button.svelte';
 	import GroupIcon from './GroupIcon.svelte';
-	import type { CommunityGroup } from '$lib/types/community';
+	import { formatMemberCount } from '$lib/community';
+	import type { CommunityGroupSummary } from '$lib/types/community';
 
-	let { groups, onbrowse }: { groups: CommunityGroup[]; onbrowse: () => void } = $props();
-
-	function members(count: number): string {
-		return `${count} ${count === 1 ? 'member' : 'members'}`;
-	}
+	let { groups }: { groups: CommunityGroupSummary[] } = $props();
 </script>
 
 <Card>
@@ -18,20 +15,20 @@
 			<ul class="list">
 				{#each groups as group (group.id)}
 					<li>
-						<GroupIcon name={group.name} id={group.id} size={36} />
-						<div class="text">
-							<div class="name">{group.name}</div>
-							<div class="meta">
-								{members(group.memberCount)}{#if group.privacy === 'private'}&nbsp;· Private{/if}
+						<a class="group-link" href="/community/g/{group.slug}">
+							<GroupIcon name={group.name} id={group.id} size={36} />
+							<div class="text">
+								<div class="name">{group.name}</div>
+								<div class="meta">{formatMemberCount(group.memberCount)}</div>
 							</div>
-						</div>
+						</a>
 					</li>
 				{/each}
 			</ul>
 		{:else}
 			<p class="empty">You haven't joined any groups yet.</p>
 		{/if}
-		<Button variant="secondary" size="sm" onclick={onbrowse}>Browse all groups</Button>
+		<Button variant="secondary" size="sm" href="/community/groups">Groups</Button>
 	</div>
 </Card>
 
@@ -53,18 +50,34 @@
 	.list {
 		list-style: none;
 		margin: 0;
-		padding: 0;
+		padding: 0 4px 0 0;
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: 4px;
 		align-self: stretch;
+		max-height: 220px;
+		overflow-y: auto;
 	}
 
-	.list li {
+	.group-link {
 		display: flex;
 		gap: 10px;
 		align-items: center;
 		min-width: 0;
+		padding: 6px;
+		margin: 0 -6px;
+		border-radius: var(--radius-md);
+		text-decoration: none;
+		transition: background var(--duration-fast) var(--ease-standard);
+	}
+
+	.group-link:hover {
+		background: var(--surface-sunken);
+	}
+
+	.group-link:focus-visible {
+		outline: none;
+		box-shadow: var(--shadow-focus);
 	}
 
 	.text {

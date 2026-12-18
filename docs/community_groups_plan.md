@@ -16,17 +16,28 @@ already exist from migration `0010_community_groups.sql`.
 
 ## Flows (in order)
 
-### Flow 1 — Create a group & browse real groups
+### Flow 1 — `/community/groups` page, scrollable sidebar card, & create-group modal
 
-Replaces the fake group data in `src/routes/(app)/community/+page.svelte` with real database queries.
+Replaces the fake group data and modal browser on `/community` with a real groups directory page
+and create flow.
 
 - **Features:**
-  - Create a group: name (3–80 chars), description (1–1,000 chars), optional rules (up to 3,000
-    chars), up to 5 tags (trimmed, case-insensitive duplicates dropped). Server generates a unique
-    slug (`/community/g/[slug]`) and inserts the creator as `active` `founder` in one transaction.
-  - Real `Your groups` sidebar card (`GroupsCard.svelte`) and `Browse all groups` dialog
-    (`BrowseGroupsDialog.svelte`) with live member counts (`count(*)`), name/tag search, and a
-    **Create group** button/modal.
+  - **Sidebar card (`GroupsCard.svelte` on `/community`):** shows the groups you've joined in a
+    **scrollable list** (each group links to `/community/g/[slug]`), with a **Groups** button that
+    navigates to `/community/groups` (plus updating the mobile `Groups (N)` button in
+    `/community/+page.svelte` to link to `/community/groups` and retiring `BrowseGroupsDialog.svelte`).
+  - **Dedicated `/community/groups` page:**
+    - **Your groups** section: all groups you're an `active` member of, clicking any opens
+      `/community/g/[slug]`.
+    - **Explore groups** section: other public groups to discover, searchable by name/tag with live
+      member counts (`count(*)`), clicking any opens `/community/g/[slug]`.
+    - **Create group** button opening a **modal**: collects name (3–80 chars), description
+      (1–1,000 chars), optional rules (up to 3,000 chars), and up to 5 tags (trimmed,
+      case-insensitive duplicates dropped). Submitting creates the group (creator becomes `active`
+      `founder` in one transaction with a unique slug) and **redirects straight to
+      `/community/g/[slug]`**.
+  - **Minimal `/community/g/[slug]` page shell:** renders the group header (name, description,
+    rules, tags, member count) so creating or clicking a group lands on a real page right away.
 - **Stages:** Database skipped → Backend → Frontend → Review.
 
 ### Flow 2 — Join & leave a group
@@ -36,18 +47,17 @@ Replaces the fake group data in `src/routes/(app)/community/+page.svelte` with r
     `removed` row (role reset to `member`, fresh `joinedAt`). Refuses `banned` users cleanly.
   - **Leave**: sets `status = 'left'` and resets role to `member`. Refuses a `founder` until they
     hand over the role (Flow 5). Posts/comments stay visible.
-  - Wired into `BrowseGroupsDialog.svelte`, `GroupsCard.svelte`, and the group page.
+  - Works on both `/community/g/[slug]` and the **Explore groups** list on `/community/groups`.
 - **Stages:** Database skipped → Backend → Frontend → Review.
 
-### Flow 3 — Group page (`/community/g/[slug]`) & posting in a group
+### Flow 3 — Group feed (`/community/g/[slug]`) & posting in a group
 
 - **Features:**
-  - Group page showing group header (name, description, rules, tags, cover banner if set, member
-    count, Join/Leave button) and the group's post feed.
-  - `PostComposer` + `POST /community/posts` accept an optional `groupId`; server enforces that the
-    poster is an `active` member of that group.
-  - Comments/likes/edit/delete on group posts reuse `PostCard`, checking group visibility.
-  - Main feed (`/community`) includes group posts **only from groups where the viewer is an
+  - Group feed on `/community/g/[slug]` listing that group's posts (`listGroupPosts`), plus
+    `PostComposer` + `POST /community/posts` accepting an optional `groupId` (server checks
+    `active` membership in that group).
+  - Reuses `PostCard`, likes, comments, edit post, and delete post (checking group visibility).
+  - Main `/community` feed includes group posts **only from groups where the viewer is an
     `active` member**, with a small group badge/link on each group post.
 - **Stages:** Database skipped → Backend → Frontend → Review.
 
@@ -63,7 +73,7 @@ Replaces the fake group data in `src/routes/(app)/community/+page.svelte` with r
 ### Flow 5 — Member list, roles, bans & founder handover
 
 - **Features:**
-  - Member list on the group page showing `Founder`, `Admin`, and `Member` badges.
+  - Member list on `/community/g/[slug]` showing `Founder`, `Admin`, and `Member` badges.
   - **Founder & Admins:** remove a member (`removed`), ban/unban a member (`banned` / `removed`),
     promote a `member` to `admin`, and remove any post or comment inside the group.
   - **Founder only:** demote, remove, or ban an `admin`, and **Hand over founder** (in one

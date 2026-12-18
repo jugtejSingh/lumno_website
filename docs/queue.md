@@ -4,11 +4,14 @@ Updated 2026-12-18.
 
 ## In progress
 
-(nothing)
+- [ ] Community groups — Flow 1 (`docs/community_groups_plan.md`):
+  - [x] Database: skipped (migration `0010_community_groups.sql` already exists)
+  - [x] Backend: approved
+  - [ ] Frontend: written, waiting for review
 
 ## Up next
 
-- [ ] Community groups (`docs/community_groups_plan.md`, schema in `docs/community_groups_schema.md`)
+- [ ] Community groups — Flows 2–6 (`docs/community_groups_plan.md`, schema in `docs/community_groups_schema.md`)
 
 ## Done
 

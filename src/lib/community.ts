@@ -67,3 +67,7 @@ export function formatPostTime(date: Date): string {
 	}
 	return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
+
+export function formatMemberCount(count: number): string {
+	return `${count} ${count === 1 ? 'member' : 'members'}`;
+}

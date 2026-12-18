@@ -6,11 +6,9 @@
 	import PostComposer from '$lib/components/Community/PostComposer.svelte';
 	import PostCard from '$lib/components/Community/PostCard.svelte';
 	import GroupsCard from '$lib/components/Community/GroupsCard.svelte';
-	import BrowseGroupsDialog from '$lib/components/Community/BrowseGroupsDialog.svelte';
 	import { COMMUNITY_GUIDELINES } from '$lib/community';
 	import { untrack } from 'svelte';
-	import { toast } from 'svelte-sonner';
-	import type { CommunityGroup, FeedPost } from '$lib/types/community';
+	import type { FeedPost } from '$lib/types/community';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -20,89 +18,6 @@
 	// Real posts from the load. Copied into local state so the like button can update the
 	// heart and count on the page without a reload.
 	let posts = $state<FeedPost[]>(untrack(() => structuredClone(data.posts)));
-
-	// FAKE DATA: groups that exist on the platform, with the viewer's status in each
-	let groups = $state<CommunityGroup[]>([
-		{
-			id: 1,
-			name: 'CBT Practitioners',
-			description: 'Worksheets, case formulation questions and new research on CBT.',
-			memberCount: 248,
-			privacy: 'public',
-			myStatus: 'member'
-		},
-		{
-			id: 2,
-			name: 'Grief & Loss Circle',
-			description: 'A small, private space for therapists working with bereavement.',
-			memberCount: 61,
-			privacy: 'private',
-			myStatus: 'member'
-		},
-		{
-			id: 3,
-			name: 'Pune Therapists',
-			description: 'Referrals, meetups and local resources for practitioners in Pune.',
-			memberCount: 39,
-			privacy: 'public',
-			myStatus: 'member'
-		},
-		{
-			id: 4,
-			name: 'Child & Adolescent Mental Health',
-			description: 'Play therapy, school liaison and working with parents.',
-			memberCount: 173,
-			privacy: 'public',
-			myStatus: 'none'
-		},
-		{
-			id: 5,
-			name: 'EMDR & Trauma',
-			description: 'For EMDR-trained clinicians: protocols, consultation and training news.',
-			memberCount: 92,
-			privacy: 'private',
-			myStatus: 'none'
-		},
-		{
-			id: 6,
-			name: 'Starting a Private Practice',
-			description: 'Pricing, paperwork, marketing and the business side of solo practice.',
-			memberCount: 310,
-			privacy: 'public',
-			myStatus: 'none'
-		},
-		{
-			id: 7,
-			name: 'Queer Affirmative Therapists',
-			description: 'Peer support and resources for LGBTQIA+ affirmative practice.',
-			memberCount: 84,
-			privacy: 'private',
-			myStatus: 'none'
-		},
-		{
-			id: 8,
-			name: 'Mumbai Peer Supervision',
-			description: 'Monthly in-person peer supervision for Mumbai-based therapists.',
-			memberCount: 27,
-			privacy: 'public',
-			myStatus: 'none'
-		}
-	]);
-	let browseGroupsOpen = $state(false);
-	const myGroups = $derived(groups.filter((g) => g.myStatus === 'member'));
-
-	function joinGroup(group: CommunityGroup) {
-		const target = groups.find((g) => g.id === group.id);
-		if (!target) return;
-		if (target.privacy === 'private') {
-			target.myStatus = 'requested';
-			toast.success(`Request sent to ${target.name} (preview only)`);
-		} else {
-			target.myStatus = 'member';
-			target.memberCount += 1;
-			toast.success(`Joined ${target.name} (preview only)`);
-		}
-	}
 
 	const me = $derived({
 		name: data.user.name,
@@ -165,8 +80,8 @@
 
 		<!-- the right column (with Your groups) is hidden on smaller screens -->
 		<div class="groups-mobile">
-			<Button variant="secondary" size="sm" onclick={() => (browseGroupsOpen = true)}>
-				Groups ({myGroups.length})
+			<Button variant="secondary" size="sm" href="/community/groups">
+				Groups ({data.joinedGroups.length})
 			</Button>
 		</div>
 
@@ -185,7 +100,7 @@
 	</main>
 
 	<aside class="right">
-		<GroupsCard groups={myGroups} onbrowse={() => (browseGroupsOpen = true)} />
+		<GroupsCard groups={data.joinedGroups} />
 		<Card>
 			<div class="side">
 				<div class="side-title">Find colleagues</div>
@@ -207,13 +122,6 @@
 		</Card>
 	</aside>
 </div>
-
-<BrowseGroupsDialog
-	open={browseGroupsOpen}
-	{groups}
-	onclose={() => (browseGroupsOpen = false)}
-	onjoin={joinGroup}
-/>
 
 <style>
 	.layout {
