@@ -1,6 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
-import { listLatestPosts } from '$lib/server/communityPosts';
+import { deletePost, listLatestPosts } from '$lib/server/communityPosts';
 import { setPostLike } from '$lib/server/communityLikes';
 import { addComment, deleteComment, editComment } from '$lib/server/communityComments';
 import { countLikesByPostId, type PostLikes } from '$lib/server/communityLikeCounts';
@@ -137,5 +137,18 @@ export const actions: Actions = {
 			return fail(result.status, { commentMessage: result.message });
 		}
 		return { editedComment: { id: result.id, body: result.body, editedAt: result.editedAt } };
+	},
+	// Plan: docs/community_delete_post_plan.md. Deletes your own post. On failure the page gets
+	// `postMessage` to show.
+	deletePost: async (event) => {
+		const therapistId = event.locals.therapistId!;
+		const formData = await event.request.formData();
+		const rawPostId = readTextField(formData, 'postId');
+
+		const result = await deletePost(therapistId, rawPostId);
+		if (!result.ok) {
+			return fail(result.status, { postMessage: result.message });
+		}
+		return { deletedPost: true };
 	}
 };

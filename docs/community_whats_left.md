@@ -9,7 +9,9 @@ likes (all 4 flows), and comments (write, delete, one level of replies, edit, "S
 
 ## 1. Missing post features
 
-- [ ] **Delete your own post.** The `deleted_at` column exists, but there's no action or UI for it.
+- [x] **Delete your own post.** Hard-deletes the post (cascading likes, comments, media rows,
+      and reports) and deletes attached S3 media objects best-effort (`deletePost` action +
+      `PostCard` Delete button).
 - [ ] **Edit your own post.** Nothing exists for it. Needs an `edited_at` column.
 - [ ] **Report a post or comment.** The `community_report` table exists but nothing uses it.
 - [ ] **Moderators hide a post or comment.** `hidden_at` is filtered everywhere but never set.
@@ -64,6 +66,9 @@ Blocker: the local test database can't be reached (`tests/integration/global-set
 - **Likers list:** a non-owner, or a missing, deleted or hidden post, gives 404; a bad id or
   offset gives 400; you get 20 at a time, newest first.
 - **`isMine`:** true only on your own posts and comments.
+- **Delete a post:** hard-deletes yours and cascades likes/comments/media rows; someone
+  else's or a missing post gives 404; bad id gives 400; non-member gives 403; your own hidden post
+  can still be deleted.
 - **Write a comment:** 403 / 400 / 404 / 429 cases; an empty or 2001-character body gives 400;
   success saves one row.
 - **List comments:** newest first; hidden and deleted comments left out; a non-member gets 403.

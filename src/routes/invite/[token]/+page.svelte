@@ -127,7 +127,7 @@
 				<div class="form-title">You've been invited</div>
 				<div class="form-subtitle">
 					{data.hasAccount
-						? `Log in as ${data.invite.email} to accept.`
+						? `Log in as ${data.invite.email} to accept. If you signed up with Google, use Continue with Google.`
 						: `Set a password for ${data.invite.email} to get started.`}
 				</div>
 				{#if data.oauthError}

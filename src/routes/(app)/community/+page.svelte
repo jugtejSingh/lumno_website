@@ -125,6 +125,10 @@
 			post.likeCount -= 1;
 		}
 	}
+
+	function removePostFromPage(postId: number) {
+		posts = posts.filter((post) => post.id !== postId);
+	}
 </script>
 
 <div class="layout">
@@ -162,7 +166,11 @@
 		</div>
 
 		{#each posts as post (post.id)}
-			<PostCard {post} onlikechange={(liked) => setLikeOnPage(post, liked)} />
+			<PostCard
+				{post}
+				onlikechange={(liked) => setLikeOnPage(post, liked)}
+				ondelete={() => removePostFromPage(post.id)}
+			/>
 		{:else}
 			<Card>
 				<div class="empty">No posts yet. Be the first to share something with colleagues.</div>

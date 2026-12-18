@@ -2,7 +2,10 @@ import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { therapist, user } from '$lib/server/db/schema';
 import { communityPost, communityPostMedia } from '$lib/server/db/community.schema';
-import { signedUrl } from '$lib/server/storage';
+import { isCommunityMember } from '$lib/server/communityMembership';
+import { parsePostId } from '$lib/server/communityLikes';
+import { deleteObject, signedUrl } from '$lib/server/storage';
+import { logError } from '$lib/server/log';
 import type { VerifiedMedia } from '$lib/server/communityMedia';
 import type { LatestPost, LatestPostMedia } from '$lib/types/community';
 
@@ -143,4 +146,65 @@ export async function createPost(
 		author: { name: author.name, slug: author.slug },
 		media: mediaByPostId.get(inserted.id) ?? []
 	};
+}
+
+export type DeletePostResult =
+	{ ok: true } | { ok: false; status: 400 | 403 | 404; message: string };
+
+function refuseDelete(status: 400 | 403 | 404, message: string): DeletePostResult {
+	return { ok: false, status, message };
+}
+
+// Deletes one of your own posts for good, after every check, in this order: community member
+// (403), valid post id (400), then one delete that only matches your own post (404 when it is
+// missing or isn't yours, the same message, so it never reveals other people's posts). No
+// visibility check: you can always remove your own post, even if a moderator hid it. Attached
+// media rows, comments, likes and reports go with it (on delete cascade), and the S3 files are
+// removed best-effort afterwards. Used by the `deletePost` form action.
+export async function deletePost(
+	therapistId: string,
+	rawPostId: string
+): Promise<DeletePostResult> {
+	const isMember = await isCommunityMember(therapistId);
+	if (!isMember) {
+		return refuseDelete(403, 'Join the community first');
+	}
+
+	const postId = parsePostId(rawPostId);
+	if (postId === null) {
+		return refuseDelete(400, 'Invalid post id');
+	}
+
+	const deletedMediaKeys = await db.transaction(async (tx) => {
+		const mediaRows = await tx
+			.select({ s3Key: communityPostMedia.s3Key })
+			.from(communityPostMedia)
+			.innerJoin(communityPost, eq(communityPost.id, communityPostMedia.postId))
+			.where(and(eq(communityPost.id, postId), eq(communityPost.therapistId, therapistId)));
+
+		const deletedRows = await tx
+			.delete(communityPost)
+			.where(and(eq(communityPost.id, postId), eq(communityPost.therapistId, therapistId)))
+			.returning({ id: communityPost.id });
+
+		if (deletedRows.length === 0) {
+			return null;
+		}
+		return mediaRows.map((row) => row.s3Key);
+	});
+
+	if (deletedMediaKeys === null) {
+		return refuseDelete(404, 'Post not found');
+	}
+
+	for (const key of deletedMediaKeys) {
+		try {
+			await deleteObject(key);
+		} catch (err) {
+			// An orphaned S3 object is unreachable once its post row is gone; log and move on.
+			logError('communityPosts.delete', err, { postId, key });
+		}
+	}
+
+	return { ok: true };
 }

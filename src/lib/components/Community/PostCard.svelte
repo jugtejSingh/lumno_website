@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { applyAction, enhance } from '$app/forms';
+	import type { ActionResult, SubmitFunction } from '@sveltejs/kit';
+	import { toast } from 'svelte-sonner';
 	import Card from '$lib/components/utils/Card.svelte';
 	import PostHeader from '$lib/components/Community/PostHeader.svelte';
 	import PostText from '$lib/components/Community/PostText.svelte';
@@ -9,13 +12,17 @@
 	import { mediaKindLabel } from '$lib/communityMedia';
 	import type { FeedPost, LatestPostMedia } from '$lib/types/community';
 
+	const DELETE_FALLBACK_ERROR_MESSAGE = "Couldn't delete your post. Please try again.";
+
 	let {
 		post,
-		onlikechange
+		onlikechange,
+		ondelete
 	}: {
 		post: FeedPost;
 		// the heart was set to `liked` (a tap, or a rollback after a failed save)
 		onlikechange: (liked: boolean) => void;
+		ondelete: () => void;
 	} = $props();
 
 	// A post has up to 4 items, photos and videos in any mix, shown in one grid in the order
@@ -55,11 +62,64 @@
 	function videoTileSource(url: string): string {
 		return `${url}#t=0.1`;
 	}
+
+	let deleting = $state(false);
+
+	function readDeleteFailureMessage(result: ActionResult): string {
+		if (result.type === 'failure') {
+			const postMessage = result.data?.postMessage;
+			if (typeof postMessage === 'string' && postMessage !== '') {
+				return postMessage;
+			}
+		}
+		return DELETE_FALLBACK_ERROR_MESSAGE;
+	}
+
+	const deletePostWithoutReload: SubmitFunction = ({ cancel }) => {
+		if (!confirm('Delete this post?')) {
+			cancel();
+			return;
+		}
+
+		deleting = true;
+
+		return async ({ result }) => {
+			deleting = false;
+
+			// No update() on success: it would reload the whole feed.
+			if (result.type === 'success') {
+				ondelete();
+				return;
+			}
+
+			if (result.type === 'redirect') {
+				await applyAction(result);
+				return;
+			}
+
+			toast.error(readDeleteFailureMessage(result));
+		};
+	};
 </script>
 
 <Card>
 	<article class="post">
-		<PostHeader {post} />
+		<div class="post-top">
+			<PostHeader {post} />
+			{#if post.isMine}
+				<form
+					class="delete-form"
+					method="POST"
+					action="/community?/deletePost"
+					use:enhance={deletePostWithoutReload}
+				>
+					<input type="hidden" name="postId" value={post.id} />
+					<button type="submit" class="delete-button" disabled={deleting}>
+						{deleting ? 'Deleting…' : 'Delete'}
+					</button>
+				</form>
+			{/if}
+		</div>
 
 		{#if post.body}
 			<PostText text={post.body} />
@@ -133,6 +193,47 @@
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
+	}
+
+	.post-top {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		gap: 12px;
+	}
+
+	.delete-form {
+		flex-shrink: 0;
+	}
+
+	.delete-button {
+		border: none;
+		background: transparent;
+		padding: 4px 8px;
+		border-radius: var(--radius-md);
+		font-family: var(--font-body);
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--text-muted);
+		cursor: pointer;
+		transition:
+			color var(--duration-fast) var(--ease-standard),
+			background var(--duration-fast) var(--ease-standard);
+	}
+
+	.delete-button:hover:not(:disabled) {
+		color: var(--danger);
+		background: var(--danger-bg);
+	}
+
+	.delete-button:focus-visible {
+		outline: none;
+		box-shadow: var(--shadow-focus);
+	}
+
+	.delete-button:disabled {
+		opacity: 0.5;
+		cursor: default;
 	}
 
 	.media {
