@@ -70,8 +70,8 @@
 		const ticket = ticketResult.data.uploadTicket as ResourceUploadTicket;
 
 		const uploaded = await uploadToS3(ticket, file);
-		if (!uploaded) {
-			return 'The upload failed — please try again';
+		if (!uploaded.ok) {
+			return uploaded.message;
 		}
 
 		const confirmResult = await postResourceAction(
