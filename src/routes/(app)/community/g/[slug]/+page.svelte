@@ -1,18 +1,81 @@
 <script lang="ts">
+	import { applyAction, enhance } from '$app/forms';
+	import type { ActionResult, SubmitFunction } from '@sveltejs/kit';
+	import { toast } from 'svelte-sonner';
+	import Button from '$lib/components/utils/Button.svelte';
 	import Card from '$lib/components/utils/Card.svelte';
 	import Tag from '$lib/components/utils/Tag.svelte';
 	import GroupIcon from '$lib/components/Community/GroupIcon.svelte';
 	import { formatMemberCount } from '$lib/community';
+	import type { GroupMembershipStatus, GroupRole } from '$lib/types/community';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
 
+	type MembershipUpdate = {
+		groupId: number;
+		status: GroupMembershipStatus;
+		role: GroupRole;
+		memberCount: number;
+	};
+
+	let membershipOverride = $state<MembershipUpdate | null>(null);
+	let submitting = $state(false);
+
+	const group = $derived.by(() => {
+		if (membershipOverride && membershipOverride.groupId === data.group.id) {
+			return {
+				...data.group,
+				myStatus: membershipOverride.status,
+				myRole: membershipOverride.role,
+				memberCount: membershipOverride.memberCount
+			};
+		}
+		return data.group;
+	});
+
 	const roleLabel = $derived.by(() => {
-		if (data.group.myStatus !== 'active') return null;
-		if (data.group.myRole === 'founder') return 'Founder';
-		if (data.group.myRole === 'admin') return 'Admin';
+		if (group.myStatus !== 'active') return null;
+		if (group.myRole === 'founder') return 'Founder';
+		if (group.myRole === 'admin') return 'Admin';
 		return 'Member';
 	});
+
+	function readErrorMessage(result: ActionResult, fallback: string): string {
+		if (result.type === 'failure') {
+			const message = result.data?.groupMessage;
+			if (typeof message === 'string' && message !== '') {
+				return message;
+			}
+		}
+		return fallback;
+	}
+
+	function submitMembership(successText: string, fallbackError: string): SubmitFunction {
+		return () => {
+			submitting = true;
+
+			return async ({ result }) => {
+				submitting = false;
+
+				if (result.type === 'success') {
+					const membership = result.data?.membership as MembershipUpdate | undefined;
+					if (membership) {
+						membershipOverride = membership;
+					}
+					toast.success(successText);
+					return;
+				}
+
+				if (result.type === 'redirect') {
+					await applyAction(result);
+					return;
+				}
+
+				toast.error(readErrorMessage(result, fallbackError));
+			};
+		};
+	}
 </script>
 
 <div class="page">
@@ -24,19 +87,60 @@
 
 	<Card>
 		<header class="header">
-			<GroupIcon name={data.group.name} id={data.group.id} size={56} />
+			<GroupIcon name={group.name} id={group.id} size={56} />
 			<div class="header-body">
-				<div class="title-row">
-					<h1>{data.group.name}</h1>
-					{#if roleLabel}
-						<Tag color="plum">{roleLabel}</Tag>
-					{/if}
+				<div class="header-top">
+					<div class="title-block">
+						<div class="title-row">
+							<h1>{group.name}</h1>
+							{#if roleLabel}
+								<Tag color="plum">{roleLabel}</Tag>
+							{/if}
+						</div>
+						<div class="meta">{formatMemberCount(group.memberCount)}</div>
+					</div>
+
+					<div class="membership-action">
+						{#if group.myStatus === 'banned'}
+							<Tag color="coral">Banned</Tag>
+						{:else if group.myStatus === 'active'}
+							{#if group.myRole !== 'founder'}
+								<form
+									method="POST"
+									action="?/leaveGroup"
+									use:enhance={submitMembership(
+										`Left ${group.name}`,
+										"Couldn't leave this group. Please try again."
+									)}
+								>
+									<input type="hidden" name="groupId" value={group.id} />
+									<Button type="submit" variant="secondary" size="sm" disabled={submitting}>
+										{submitting ? 'Leaving…' : 'Leave group'}
+									</Button>
+								</form>
+							{/if}
+						{:else}
+							<form
+								method="POST"
+								action="?/joinGroup"
+								use:enhance={submitMembership(
+									`Joined ${group.name}`,
+									"Couldn't join this group. Please try again."
+								)}
+							>
+								<input type="hidden" name="groupId" value={group.id} />
+								<Button type="submit" size="sm" disabled={submitting}>
+									{submitting ? 'Joining…' : 'Join group'}
+								</Button>
+							</form>
+						{/if}
+					</div>
 				</div>
-				<div class="meta">{formatMemberCount(data.group.memberCount)}</div>
-				<p class="description">{data.group.description}</p>
-				{#if data.group.tags.length > 0}
+
+				<p class="description">{group.description}</p>
+				{#if group.tags.length > 0}
 					<div class="tags">
-						{#each data.group.tags as tag (tag)}
+						{#each group.tags as tag (tag)}
 							<Tag color="sage">{tag}</Tag>
 						{/each}
 					</div>
@@ -44,16 +148,16 @@
 			</div>
 		</header>
 
-		{#if data.group.rules}
+		{#if group.rules}
 			<div class="rules">
 				<h2>Group rules</h2>
-				<p>{data.group.rules}</p>
+				<p>{group.rules}</p>
 			</div>
 		{/if}
 	</Card>
 
 	<Card>
-		<p class="coming-soon">Joining, leaving, and group posts are coming in the next steps.</p>
+		<p class="coming-soon">Group posts are coming in the next step.</p>
 	</Card>
 </div>
 
@@ -97,6 +201,21 @@
 		gap: 6px;
 	}
 
+	.header-top {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		gap: 12px;
+		flex-wrap: wrap;
+	}
+
+	.title-block {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		min-width: 0;
+	}
+
 	.title-row {
 		display: flex;
 		align-items: center;
@@ -115,6 +234,10 @@
 	.meta {
 		font-size: 13px;
 		color: var(--text-muted);
+	}
+
+	.membership-action {
+		flex-shrink: 0;
 	}
 
 	.description {

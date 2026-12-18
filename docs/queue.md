@@ -6,8 +6,8 @@ Updated 2026-12-18.
 
 - [ ] Community groups — Flow 2 (`docs/community_groups_plan.md`):
   - [x] Database: skipped (migration `0010_community_groups.sql` already exists)
-  - [ ] Backend: written, waiting for review
-  - [ ] Frontend: next after backend review
+  - [x] Backend: approved
+  - [ ] Frontend: written, waiting for review
 
 ## Up next
 

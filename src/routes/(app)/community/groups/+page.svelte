@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { applyAction, enhance } from '$app/forms';
+	import type { ActionResult, SubmitFunction } from '@sveltejs/kit';
+	import { toast } from 'svelte-sonner';
 	import Card from '$lib/components/utils/Card.svelte';
 	import Button from '$lib/components/utils/Button.svelte';
 	import Input from '$lib/components/utils/Input.svelte';
@@ -6,18 +9,52 @@
 	import GroupIcon from '$lib/components/Community/GroupIcon.svelte';
 	import CreateGroupDialog from '$lib/components/Community/CreateGroupDialog.svelte';
 	import { formatMemberCount } from '$lib/community';
-	import type { CommunityGroupSummary } from '$lib/types/community';
+	import type {
+		CommunityGroupSummary,
+		GroupMembershipStatus,
+		GroupRole
+	} from '$lib/types/community';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
 
+	type JoinedGroupUpdate = {
+		groupId: number;
+		status: GroupMembershipStatus;
+		role: GroupRole;
+		memberCount: number;
+	};
+
 	let createOpen = $state(false);
 	let query = $state('');
+	let joiningGroupId = $state<number | null>(null);
+	let joinedOverrides = $state<Record<number, JoinedGroupUpdate>>({});
+
+	const yourGroups = $derived.by(() => {
+		const existingIds = new Set(data.yourGroups.map((g) => g.id));
+		const newlyJoined: CommunityGroupSummary[] = [];
+		for (const group of data.exploreGroups) {
+			const joined = joinedOverrides[group.id];
+			if (joined && !existingIds.has(group.id)) {
+				newlyJoined.push({
+					...group,
+					myStatus: joined.status,
+					myRole: joined.role,
+					memberCount: joined.memberCount
+				});
+			}
+		}
+		return [...data.yourGroups, ...newlyJoined].sort(
+			(a, b) => a.name.localeCompare(b.name) || a.id - b.id
+		);
+	});
+
+	const exploreGroups = $derived(data.exploreGroups.filter((g) => !(g.id in joinedOverrides)));
 
 	const filteredExplore = $derived.by(() => {
 		const q = query.trim().toLowerCase();
-		if (!q) return data.exploreGroups;
-		return data.exploreGroups.filter(
+		if (!q) return exploreGroups;
+		return exploreGroups.filter(
 			(g) =>
 				g.name.toLowerCase().includes(q) ||
 				g.description.toLowerCase().includes(q) ||
@@ -30,7 +67,72 @@
 		if (group.myRole === 'admin') return 'Admin';
 		return null;
 	}
+
+	function readJoinFailureMessage(result: ActionResult): string {
+		if (result.type === 'failure') {
+			const message = result.data?.joinGroupError;
+			if (typeof message === 'string' && message !== '') {
+				return message;
+			}
+		}
+		return "Couldn't join group. Please try again.";
+	}
+
+	function joinGroupWithoutReload(group: CommunityGroupSummary): SubmitFunction {
+		return () => {
+			joiningGroupId = group.id;
+
+			return async ({ result }) => {
+				joiningGroupId = null;
+
+				if (result.type === 'success') {
+					const joined = result.data?.joinedGroup as JoinedGroupUpdate | undefined;
+					if (joined) {
+						joinedOverrides = { ...joinedOverrides, [group.id]: joined };
+					}
+					toast.success(`Joined ${group.name}`);
+					return;
+				}
+
+				if (result.type === 'redirect') {
+					await applyAction(result);
+					return;
+				}
+
+				toast.error(readJoinFailureMessage(result));
+			};
+		};
+	}
 </script>
+
+{#snippet groupSummaryContent(
+	group: CommunityGroupSummary,
+	role: string | null,
+	showMemberCount: boolean
+)}
+	<div class="card-inner">
+		<GroupIcon name={group.name} id={group.id} size={44} />
+		<div class="card-body">
+			<div class="name-row">
+				<span class="name">{group.name}</span>
+				{#if role}
+					<Tag color="plum">{role}</Tag>
+				{/if}
+			</div>
+			<p class="description">{group.description}</p>
+			{#if group.tags.length > 0}
+				<div class="tags">
+					{#each group.tags as tag (tag)}
+						<Tag color="sage">{tag}</Tag>
+					{/each}
+				</div>
+			{/if}
+			{#if showMemberCount}
+				<div class="meta">{formatMemberCount(group.memberCount)}</div>
+			{/if}
+		</div>
+	</div>
+{/snippet}
 
 <div class="page">
 	<div class="top">
@@ -44,35 +146,15 @@
 	<section class="section">
 		<div class="section-head">
 			<h2>Your groups</h2>
-			<span class="count">{data.yourGroups.length}</span>
+			<span class="count">{yourGroups.length}</span>
 		</div>
 
-		{#if data.yourGroups.length > 0}
+		{#if yourGroups.length > 0}
 			<div class="grid">
-				{#each data.yourGroups as group (group.id)}
-					{@const role = roleLabel(group)}
+				{#each yourGroups as group (group.id)}
 					<a class="group-card" href="/community/g/{group.slug}">
 						<Card>
-							<div class="card-inner">
-								<GroupIcon name={group.name} id={group.id} size={44} />
-								<div class="card-body">
-									<div class="name-row">
-										<span class="name">{group.name}</span>
-										{#if role}
-											<Tag color="plum">{role}</Tag>
-										{/if}
-									</div>
-									<p class="description">{group.description}</p>
-									{#if group.tags.length > 0}
-										<div class="tags">
-											{#each group.tags as tag (tag)}
-												<Tag color="sage">{tag}</Tag>
-											{/each}
-										</div>
-									{/if}
-									<div class="meta">{formatMemberCount(group.memberCount)}</div>
-								</div>
-							</div>
+							{@render groupSummaryContent(group, roleLabel(group), true)}
 						</Card>
 					</a>
 				{/each}
@@ -89,40 +171,45 @@
 	<section class="section">
 		<div class="section-head">
 			<h2>Explore groups</h2>
-			<span class="count">{data.exploreGroups.length}</span>
+			<span class="count">{exploreGroups.length}</span>
 		</div>
 
-		{#if data.exploreGroups.length > 0}
+		{#if exploreGroups.length > 0}
 			<Input placeholder="Search groups by name or tag" bind:value={query} />
 		{/if}
 
 		{#if filteredExplore.length > 0}
 			<div class="grid">
 				{#each filteredExplore as group (group.id)}
-					<a class="group-card" href="/community/g/{group.slug}">
+					<div class="explore-card">
 						<Card>
-							<div class="card-inner">
-								<GroupIcon name={group.name} id={group.id} size={44} />
-								<div class="card-body">
-									<div class="name-row">
-										<span class="name">{group.name}</span>
-									</div>
-									<p class="description">{group.description}</p>
-									{#if group.tags.length > 0}
-										<div class="tags">
-											{#each group.tags as tag (tag)}
-												<Tag color="sage">{tag}</Tag>
-											{/each}
-										</div>
+							<div class="explore-inner">
+								<a class="explore-link" href="/community/g/{group.slug}">
+									{@render groupSummaryContent(group, null, false)}
+								</a>
+								<div class="explore-footer">
+									<span class="meta">{formatMemberCount(group.memberCount)}</span>
+									{#if group.myStatus === 'banned'}
+										<Tag color="coral">Banned</Tag>
+									{:else}
+										<form
+											method="POST"
+											action="?/joinGroup"
+											use:enhance={joinGroupWithoutReload(group)}
+										>
+											<input type="hidden" name="groupId" value={group.id} />
+											<Button type="submit" size="sm" disabled={joiningGroupId === group.id}>
+												{joiningGroupId === group.id ? 'Joining…' : 'Join'}
+											</Button>
+										</form>
 									{/if}
-									<div class="meta">{formatMemberCount(group.memberCount)}</div>
 								</div>
 							</div>
 						</Card>
-					</a>
+					</div>
 				{/each}
 			</div>
-		{:else if data.exploreGroups.length === 0}
+		{:else if exploreGroups.length === 0}
 			<Card>
 				<p class="empty">No other groups to explore yet.</p>
 			</Card>
@@ -205,7 +292,8 @@
 		gap: 14px;
 	}
 
-	.group-card {
+	.group-card,
+	.explore-card {
 		display: block;
 		text-decoration: none;
 		color: inherit;
@@ -217,9 +305,36 @@
 		transform: translateY(-1px);
 	}
 
-	.group-card:focus-visible {
+	.group-card:focus-visible,
+	.explore-link:focus-visible {
 		outline: none;
 		box-shadow: var(--shadow-focus);
+	}
+
+	.explore-inner {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+
+	.explore-link {
+		display: block;
+		text-decoration: none;
+		color: inherit;
+		border-radius: var(--radius-md);
+	}
+
+	.explore-link:hover .name {
+		text-decoration: underline;
+	}
+
+	.explore-footer {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 12px;
+		padding-top: 8px;
+		border-top: 1px solid var(--border-subtle);
 	}
 
 	.card-inner {
