@@ -129,6 +129,11 @@
 	function removePostFromPage(postId: number) {
 		posts = posts.filter((post) => post.id !== postId);
 	}
+
+	function updatePostOnPage(post: FeedPost, body: string) {
+		post.body = body;
+		post.edited = true;
+	}
 </script>
 
 <div class="layout">
@@ -169,6 +174,7 @@
 			<PostCard
 				{post}
 				onlikechange={(liked) => setLikeOnPage(post, liked)}
+				onedit={(body) => updatePostOnPage(post, body)}
 				ondelete={() => removePostFromPage(post.id)}
 			/>
 		{:else}

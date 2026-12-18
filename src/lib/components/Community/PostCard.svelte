@@ -2,6 +2,7 @@
 	import { applyAction, enhance } from '$app/forms';
 	import type { ActionResult, SubmitFunction } from '@sveltejs/kit';
 	import { toast } from 'svelte-sonner';
+	import Button from '$lib/components/utils/Button.svelte';
 	import Card from '$lib/components/utils/Card.svelte';
 	import PostHeader from '$lib/components/Community/PostHeader.svelte';
 	import PostText from '$lib/components/Community/PostText.svelte';
@@ -13,15 +14,18 @@
 	import type { FeedPost, LatestPostMedia } from '$lib/types/community';
 
 	const DELETE_FALLBACK_ERROR_MESSAGE = "Couldn't delete your post. Please try again.";
+	const EDIT_FALLBACK_ERROR_MESSAGE = "Couldn't save your post. Please try again.";
 
 	let {
 		post,
 		onlikechange,
+		onedit,
 		ondelete
 	}: {
 		post: FeedPost;
 		// the heart was set to `liked` (a tap, or a rollback after a failed save)
 		onlikechange: (liked: boolean) => void;
+		onedit: (body: string) => void;
 		ondelete: () => void;
 	} = $props();
 
@@ -64,16 +68,62 @@
 	}
 
 	let deleting = $state(false);
+	let editing = $state(false);
+	let editBody = $state('');
+	let editSubmitting = $state(false);
+	let editError = $state('');
 
-	function readDeleteFailureMessage(result: ActionResult): string {
+	function readPostFailureMessage(result: ActionResult, fallback: string): string {
 		if (result.type === 'failure') {
 			const postMessage = result.data?.postMessage;
 			if (typeof postMessage === 'string' && postMessage !== '') {
 				return postMessage;
 			}
 		}
-		return DELETE_FALLBACK_ERROR_MESSAGE;
+		return fallback;
 	}
+
+	function openEditBox() {
+		if (editing) {
+			return;
+		}
+		editing = true;
+		editBody = post.body;
+		editError = '';
+	}
+
+	function closeEditBox() {
+		editing = false;
+		editBody = '';
+		editError = '';
+	}
+
+	const editPostWithoutReload: SubmitFunction = () => {
+		editSubmitting = true;
+		editError = '';
+
+		return async ({ result }) => {
+			editSubmitting = false;
+
+			// No update() on success: it would reload the whole feed.
+			if (result.type === 'success') {
+				const editedPost = result.data?.editedPost as { body: string } | undefined;
+				if (editedPost) {
+					onedit(editedPost.body);
+				}
+				closeEditBox();
+				return;
+			}
+
+			if (result.type === 'redirect') {
+				await applyAction(result);
+				return;
+			}
+
+			// what the user typed stays in the box
+			editError = readPostFailureMessage(result, EDIT_FALLBACK_ERROR_MESSAGE);
+		};
+	};
 
 	const deletePostWithoutReload: SubmitFunction = ({ cancel }) => {
 		if (!confirm('Delete this post?')) {
@@ -97,7 +147,7 @@
 				return;
 			}
 
-			toast.error(readDeleteFailureMessage(result));
+			toast.error(readPostFailureMessage(result, DELETE_FALLBACK_ERROR_MESSAGE));
 		};
 	};
 </script>
@@ -106,22 +156,60 @@
 	<article class="post">
 		<div class="post-top">
 			<PostHeader {post} />
-			{#if post.isMine}
-				<form
-					class="delete-form"
-					method="POST"
-					action="/community?/deletePost"
-					use:enhance={deletePostWithoutReload}
-				>
-					<input type="hidden" name="postId" value={post.id} />
-					<button type="submit" class="delete-button" disabled={deleting}>
-						{deleting ? 'Deleting…' : 'Delete'}
+			{#if post.isMine && !editing}
+				<div class="owner-actions">
+					<button type="button" class="owner-button" onclick={openEditBox} disabled={deleting}>
+						Edit
 					</button>
-				</form>
+					<form
+						class="delete-form"
+						method="POST"
+						action="/community?/deletePost"
+						use:enhance={deletePostWithoutReload}
+					>
+						<input type="hidden" name="postId" value={post.id} />
+						<button type="submit" class="owner-button delete-button" disabled={deleting}>
+							{deleting ? 'Deleting…' : 'Delete'}
+						</button>
+					</form>
+				</div>
 			{/if}
 		</div>
 
-		{#if post.body}
+		{#if editing}
+			<form
+				class="edit-form"
+				method="POST"
+				action="/community?/editPost"
+				use:enhance={editPostWithoutReload}
+			>
+				<input type="hidden" name="postId" value={post.id} />
+				<textarea
+					name="body"
+					rows="4"
+					maxlength="5000"
+					required={post.media.length === 0}
+					placeholder={post.media.length > 0 ? 'Add a caption (optional)' : 'Write your post…'}
+					aria-label="Edit your post"
+					bind:value={editBody}></textarea>
+				{#if editError}
+					<p class="error" role="alert">{editError}</p>
+				{/if}
+				<div class="edit-actions">
+					<button
+						type="button"
+						class="cancel-button"
+						onclick={closeEditBox}
+						disabled={editSubmitting}
+					>
+						Cancel
+					</button>
+					<Button type="submit" size="sm" disabled={editSubmitting}>
+						{editSubmitting ? 'Saving…' : 'Save'}
+					</Button>
+				</div>
+			</form>
+		{:else if post.body}
 			<PostText text={post.body} />
 		{/if}
 
@@ -202,11 +290,18 @@
 		gap: 12px;
 	}
 
+	.owner-actions {
+		display: flex;
+		align-items: center;
+		gap: 2px;
+		flex-shrink: 0;
+	}
+
 	.delete-form {
 		flex-shrink: 0;
 	}
 
-	.delete-button {
+	.owner-button {
 		border: none;
 		background: transparent;
 		padding: 4px 8px;
@@ -221,17 +316,76 @@
 			background var(--duration-fast) var(--ease-standard);
 	}
 
+	.owner-button:hover:not(:disabled) {
+		color: var(--text-primary);
+		background: var(--surface-sunken);
+	}
+
 	.delete-button:hover:not(:disabled) {
 		color: var(--danger);
 		background: var(--danger-bg);
 	}
 
-	.delete-button:focus-visible {
+	.owner-button:focus-visible {
 		outline: none;
 		box-shadow: var(--shadow-focus);
 	}
 
-	.delete-button:disabled {
+	.owner-button:disabled {
+		opacity: 0.5;
+		cursor: default;
+	}
+
+	.edit-form {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.edit-form textarea {
+		width: 100%;
+		box-sizing: border-box;
+		resize: vertical;
+		padding: 10px 12px;
+		border: 1px solid var(--outline);
+		border-radius: var(--radius-md);
+		background: var(--surface-card);
+		font-family: var(--font-body);
+		font-size: 14px;
+		line-height: var(--lh-relaxed);
+		color: var(--text-primary);
+	}
+
+	.edit-form textarea:focus-visible {
+		outline: none;
+		box-shadow: var(--shadow-focus);
+	}
+
+	.error {
+		margin: 0;
+		font-size: 13px;
+		color: var(--danger);
+	}
+
+	.edit-actions {
+		display: flex;
+		justify-content: flex-end;
+		align-items: center;
+		gap: 12px;
+	}
+
+	.cancel-button {
+		border: none;
+		background: transparent;
+		padding: 0;
+		font-family: var(--font-body);
+		font-size: 14px;
+		font-weight: 600;
+		color: var(--coral-600);
+		cursor: pointer;
+	}
+
+	.cancel-button:disabled {
 		opacity: 0.5;
 		cursor: default;
 	}

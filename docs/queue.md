@@ -6,8 +6,8 @@ Updated 2026-12-18.
 
 - [ ] Edit your own post (`docs/community_edit_post_plan.md`):
   - [x] Database: skipped (`edited_at` already exists on `community_post`)
-  - [ ] Backend: written, waiting for review
-  - [ ] Frontend: next after backend review
+  - [x] Backend: approved (text-only)
+  - [ ] Frontend: written, waiting for review
 
 ## Up next
 
