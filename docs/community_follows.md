@@ -1,7 +1,7 @@
 # Community follows and blocks: database tables
 
 The tables for following (feature 7 of `docs/community.md`) and for blocking, which moves here
-from feature 10. They follow the same rules as `docs/community_posts_schema.md` and
+from feature 10. They follow the same rules as the "Rules" in `docs/community_whats_left.md` and
 `docs/community_groups_schema.md`.
 
 Both tables go in `src/lib/server/db/community.schema.ts`, built in a new migration

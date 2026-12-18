@@ -2,7 +2,7 @@
 
 The tables for groups, plus the changes groups need in the posts tables. Part of
 `docs/community.md` (features 5 and 6), narrowed by the decisions below. Follows the same rules
-as `docs/community_posts_schema.md`.
+as the "Rules" in `docs/community_whats_left.md`.
 
 All of it goes in `src/lib/server/db/community.schema.ts`, built in a new migration
 `drizzle/0010_community_groups.sql` (0009 is already on prod).
