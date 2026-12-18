@@ -4,6 +4,7 @@ import { therapist, user } from '$lib/server/db/schema';
 import { communityPost, communityPostMedia } from '$lib/server/db/community.schema';
 import { isCommunityMember } from '$lib/server/communityMembership';
 import { parsePostId } from '$lib/server/communityLikes';
+import { communityPostEditRatelimit } from '$lib/server/rateLimit';
 import { deleteObject, signedUrl } from '$lib/server/storage';
 import { logError } from '$lib/server/log';
 import type { VerifiedMedia } from '$lib/server/communityMedia';
@@ -55,6 +56,7 @@ export async function listLatestPosts(): Promise<LatestPost[]> {
 			id: communityPost.id,
 			body: communityPost.body,
 			createdAt: communityPost.createdAt,
+			editedAt: communityPost.editedAt,
 			authorName: user.name,
 			authorSlug: therapist.slug
 		})
@@ -77,6 +79,7 @@ export async function listLatestPosts(): Promise<LatestPost[]> {
 			id: row.id,
 			body: row.body,
 			createdAt: row.createdAt,
+			edited: row.editedAt !== null,
 			author: { name: row.authorName, slug: row.authorSlug },
 			media: mediaByPostId.get(row.id) ?? []
 		});
@@ -143,6 +146,7 @@ export async function createPost(
 		id: inserted.id,
 		body,
 		createdAt: inserted.createdAt,
+		edited: false,
 		author: { name: author.name, slug: author.slug },
 		media: mediaByPostId.get(inserted.id) ?? []
 	};
@@ -207,4 +211,112 @@ export async function deletePost(
 	}
 
 	return { ok: true };
+}
+
+export type EditPostResult =
+	| { ok: true; id: number; body: string; editedAt: string }
+	| { ok: false; status: 400 | 403 | 404 | 429; message: string };
+
+function refuseEdit(status: 400 | 403 | 404 | 429, message: string): EditPostResult {
+	return { ok: false, status, message };
+}
+
+function checkEditedPostBody(rawBody: unknown): { body: string } | { message: string } {
+	if (typeof rawBody !== 'string') {
+		return { message: `Post text can be at most ${MAX_POST_BODY_LENGTH} characters` };
+	}
+	const body = rawBody.trim();
+	if (body.length > MAX_POST_BODY_LENGTH) {
+		return { message: `Post text can be at most ${MAX_POST_BODY_LENGTH} characters` };
+	}
+	// Postgres text columns reject NUL, which would otherwise surface as a 500
+	if (body.includes('\u0000')) {
+		return { message: "Your post contains a character that can't be saved" };
+	}
+	return { body };
+}
+
+// Changes the text of one of your own posts, after every check, in this order: community member
+// (403), valid post id (400), body up to 5000 characters once trimmed with no NUL character (400),
+// rate limit (429), then a transaction matching your own non-deleted, non-hidden post (404 when
+// missing, deleted, hidden or not yours, so it never reveals other people's posts). Empty text is
+// allowed only when the post has attached media (400 otherwise). Sets edited_at so the page can
+// show "edited". Used by the `editPost` form action.
+export async function editPost(
+	therapistId: string,
+	rawPostId: string,
+	rawBody: unknown
+): Promise<EditPostResult> {
+	const isMember = await isCommunityMember(therapistId);
+	if (!isMember) {
+		return refuseEdit(403, 'Join the community first');
+	}
+
+	const postId = parsePostId(rawPostId);
+	if (postId === null) {
+		return refuseEdit(400, 'Invalid post id');
+	}
+
+	const bodyCheck = checkEditedPostBody(rawBody);
+	if ('message' in bodyCheck) {
+		return refuseEdit(400, bodyCheck.message);
+	}
+	const { body } = bodyCheck;
+
+	const { success: underRateLimit } = await communityPostEditRatelimit.limit(therapistId);
+	if (!underRateLimit) {
+		return refuseEdit(429, "You're editing too quickly. Please wait a minute and try again.");
+	}
+
+	const txResult = await db.transaction(async (tx) => {
+		const ownVisiblePost = and(
+			eq(communityPost.id, postId),
+			eq(communityPost.therapistId, therapistId),
+			isNull(communityPost.deletedAt),
+			isNull(communityPost.hiddenAt)
+		);
+
+		if (body === '') {
+			const [post] = await tx
+				.select({ id: communityPost.id })
+				.from(communityPost)
+				.where(ownVisiblePost);
+			if (!post) {
+				return { status: 404 as const };
+			}
+			const mediaRows = await tx
+				.select({ id: communityPostMedia.id })
+				.from(communityPostMedia)
+				.where(eq(communityPostMedia.postId, postId))
+				.limit(1);
+			if (mediaRows.length === 0) {
+				return { status: 400 as const };
+			}
+		}
+
+		const now = new Date();
+		const updatedRows = await tx
+			.update(communityPost)
+			.set({ body, editedAt: now, updatedAt: now })
+			.where(ownVisiblePost)
+			.returning({ body: communityPost.body, editedAt: communityPost.editedAt });
+		if (updatedRows.length === 0) {
+			return { status: 404 as const };
+		}
+		return { status: 200 as const, row: updatedRows[0] };
+	});
+
+	if (txResult.status === 404) {
+		return refuseEdit(404, 'Post not found');
+	}
+	if (txResult.status === 400) {
+		return refuseEdit(400, 'Add some text before saving');
+	}
+
+	return {
+		ok: true,
+		id: postId,
+		body: txResult.row.body,
+		editedAt: txResult.row.editedAt!.toISOString()
+	};
 }

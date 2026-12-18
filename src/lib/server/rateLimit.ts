@@ -87,3 +87,10 @@ export const communityCommentEditRatelimit = new Ratelimit({
 	limiter: Ratelimit.slidingWindow(5, '60 s'),
 	prefix: 'ratelimit:community-comment-edit'
 });
+
+// Community post edits: 5 a minute, keyed by therapist id. Stops a script rewriting posts over and over.
+export const communityPostEditRatelimit = new Ratelimit({
+	redis,
+	limiter: Ratelimit.slidingWindow(5, '60 s'),
+	prefix: 'ratelimit:community-post-edit'
+});

@@ -4,7 +4,10 @@ Updated 2026-12-18.
 
 ## In progress
 
-(nothing)
+- [ ] Edit your own post (`docs/community_edit_post_plan.md`):
+  - [x] Database: skipped (`edited_at` already exists on `community_post`)
+  - [ ] Backend: written, waiting for review
+  - [ ] Frontend: next after backend review
 
 ## Up next
 
@@ -13,7 +16,7 @@ Updated 2026-12-18.
 ## Done
 
 - [x] Delete your own post: hard delete + S3 media cleanup, `deletePost` action, and `PostCard`
-      Delete button (`docs/community_delete_post_plan.md`)
+      Delete button (plan doc deleted)
 
 - [x] Clients registering as practitioners by mistake: flows 1–6 (E1, R1, R2, "Who are you?",
       homepage hint, Google line on the invite page). P3, P4, R3, the end-of-feature review and

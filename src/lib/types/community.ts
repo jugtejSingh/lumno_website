@@ -32,6 +32,8 @@ export type LatestPost = {
 	// '' for a media-only post
 	body: string;
 	createdAt: Date;
+	// true once its text has been changed, so the page can show "edited"
+	edited: boolean;
 	author: {
 		name: string;
 		slug: string;

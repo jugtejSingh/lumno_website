@@ -1,6 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
-import { deletePost, listLatestPosts } from '$lib/server/communityPosts';
+import { deletePost, editPost, listLatestPosts } from '$lib/server/communityPosts';
 import { setPostLike } from '$lib/server/communityLikes';
 import { addComment, deleteComment, editComment } from '$lib/server/communityComments';
 import { countLikesByPostId, type PostLikes } from '$lib/server/communityLikeCounts';
@@ -20,7 +20,7 @@ function toFeedPost(post: LatestPost, likes: PostLikes, isMine: boolean): FeedPo
 		body: post.body,
 		media: post.media,
 		createdAt: post.createdAt,
-		edited: false,
+		edited: post.edited,
 		likeCount: likes.likeCount,
 		likedByMe: likes.likedByMe,
 		commentCount: 0,
@@ -138,8 +138,21 @@ export const actions: Actions = {
 		}
 		return { editedComment: { id: result.id, body: result.body, editedAt: result.editedAt } };
 	},
-	// Plan: docs/community_delete_post_plan.md. Deletes your own post. On failure the page gets
-	// `postMessage` to show.
+	// Plan: docs/community_edit_post_plan.md. Changes the text of your own post. On failure the
+	// page gets `postMessage` to show.
+	editPost: async (event) => {
+		const therapistId = event.locals.therapistId!;
+		const formData = await event.request.formData();
+		const rawPostId = readTextField(formData, 'postId');
+		const rawBody = readTextField(formData, 'body');
+
+		const result = await editPost(therapistId, rawPostId, rawBody);
+		if (!result.ok) {
+			return fail(result.status, { postMessage: result.message });
+		}
+		return { editedPost: { id: result.id, body: result.body, editedAt: result.editedAt } };
+	},
+	// Deletes your own post. On failure the page gets `postMessage` to show.
 	deletePost: async (event) => {
 		const therapistId = event.locals.therapistId!;
 		const formData = await event.request.formData();
