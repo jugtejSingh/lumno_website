@@ -37,6 +37,7 @@
 		display: flex;
 		gap: 12px;
 		align-items: flex-start;
+		min-width: 0;
 	}
 
 	.author {
