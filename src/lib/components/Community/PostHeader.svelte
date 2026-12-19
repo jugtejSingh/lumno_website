@@ -22,6 +22,9 @@
 		{:else}
 			<span class="author-name">{post.author.name}</span>
 		{/if}
+		{#if post.group}
+			<a class="group-link" href="/community/g/{post.group.slug}">{post.group.name}</a>
+		{/if}
 		{#if post.author.headline}
 			<div class="headline">{post.author.headline}</div>
 		{/if}
@@ -59,6 +62,19 @@
 	}
 
 	a.author-name:hover {
+		text-decoration: underline;
+	}
+
+	.group-link {
+		font-size: 13px;
+		color: var(--text-link);
+		text-decoration: none;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.group-link:hover {
 		text-decoration: underline;
 	}
 

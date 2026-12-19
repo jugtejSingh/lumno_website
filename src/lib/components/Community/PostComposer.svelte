@@ -35,7 +35,8 @@
 		key: string | null;
 	};
 
-	let { name }: { name: string } = $props();
+	// groupId is set when posting inside a group; left out for the main feed
+	let { name, groupId }: { name: string; groupId?: number } = $props();
 
 	let open = $state(false);
 	let body = $state('');
@@ -215,7 +216,7 @@
 		posting = true;
 		postError = '';
 
-		const result = await createCommunityPost(body.trim(), uploadedKeysInOrder());
+		const result = await createCommunityPost(body.trim(), uploadedKeysInOrder(), groupId);
 		posting = false;
 
 		if ('error' in result) {

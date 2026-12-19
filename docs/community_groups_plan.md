@@ -83,6 +83,27 @@ and create flow.
 - `/community/g/[slug]/+page.server.ts` load: adds `posts`. Like/comment/edit/delete forms post
   to the existing `/community` actions (frontend stage).
 
+#### Flow 3 — Frontend (detail)
+
+Already works on any page, no change needed: like, comment, edit and delete forms post to absolute
+`/community?/...` actions, and the likes/comments fetches use absolute URLs.
+
+- **Your answers (approved 2026-12-19):** only active members post (others see "Join this group to
+  post"); no auto-refresh after posting (same as the main feed); group name is a link to
+  `/community/g/<slug>` right below the author's name, shown whenever the post has a group.
+- **Files:**
+  - `src/lib/communityMediaClient.ts`: `createCommunityPost(body, keys, groupId?)` sends `groupId`
+    only when it's given.
+  - `PostComposer.svelte`: optional `groupId` prop, passed through.
+  - `PostHeader.svelte`: when `post.group` is set, a link to the group right below the author name
+    (also shows in the media viewer, which reuses `PostHeader`).
+  - `/community/g/[slug]/+page.svelte`: replaces the "coming soon" card with the composer (active
+    members) or the join line, then the `PostCard` list with the same like/edit/delete page
+    handlers as `/community` (copied, about 20 lines), plus an empty state.
+- **Decisions / risks:** the link also shows on the group's own page (you said show it whenever there's a
+  group). The page handlers are copied rather than shared; a shared helper would be a refactor (logged,
+  not done).
+
 ### Flow 4 — Edit group info, cover image & delete group
 
 - **Features:**
@@ -124,3 +145,14 @@ Nothing serious. Visibility check is applied on every post read path (feed, grou
 - **nit** `src/routes/(app)/community/posts/+server.ts:60` — group lookup (2 queries) runs before the rate limiter, so refused requests aren't limited. Cheap queries; ignore for a prototype. Now.
 - **nit** `src/lib/server/communityPosts.ts:118,153` — feeds order by `id` but the index is `(group_id, created_at, id)`, and the main feed's `OR … IN (subquery)` won't use an index well. Only matters at scale. Later.
 - **nit** tests: `listLatestPosts()` without args fails type-check in 2 unit tests (known; tests come last).
+
+### Flow 3 — Frontend
+
+Nothing serious. Composer/join line follow live membership (join/leave updates it without reload); `groupId` only sent when set; long group names truncate with ellipsis in both the card and the media viewer.
+
+- **nit** `src/routes/(app)/community/g/[slug]/+page.svelte:193` — banned users see "Join this group to post" but can't join. Show a "You can't post in this group" line for `banned`. Later: Flow 5.
+- **nit** `src/lib/components/Community/PostHeader.svelte:26` — clicking the group link inside the media viewer on that group's own page navigates to the same URL, so the viewer stays open and the click seems to do nothing. Minor (link on own page is agreed). Now.
+- **nit** `src/lib/components/Community/PostHeader.svelte:26` — the link is a stretched flex item in the column, so the whole row width is clickable, not just the name (same as `.author-name`). Add `align-self: flex-start` + `max-width: 100%` if it bothers you. Now.
+- **nit** `src/lib/components/Community/PostHeader.svelte:26` — screen readers hear just the group name with no context; e.g. `aria-label="Posted in {name}"` or visible "in {name}". Now.
+- **nit** `src/routes/(app)/community/g/[slug]/+page.svelte:206` — empty state reuses the `.join-hint` class (renamed from `.coming-soon`); naming only. Now.
+- **nit** `src/routes/(app)/community/g/[slug]/+page.svelte:29` — `posts` is copied once with `untrack`, so a client-side navigation from one group page straight to another (component reused) would keep the old group's posts. No in-page link does that today. Edge case, ignore.

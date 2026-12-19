@@ -6,8 +6,11 @@
 	import Card from '$lib/components/utils/Card.svelte';
 	import Tag from '$lib/components/utils/Tag.svelte';
 	import GroupIcon from '$lib/components/Community/GroupIcon.svelte';
+	import PostComposer from '$lib/components/Community/PostComposer.svelte';
+	import PostCard from '$lib/components/Community/PostCard.svelte';
 	import { formatMemberCount } from '$lib/community';
-	import type { GroupMembershipStatus, GroupRole } from '$lib/types/community';
+	import { untrack } from 'svelte';
+	import type { FeedPost, GroupMembershipStatus, GroupRole } from '$lib/types/community';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -21,6 +24,33 @@
 
 	let membershipOverride = $state<MembershipUpdate | null>(null);
 	let submitting = $state(false);
+
+	// Posts from the load, copied into local state so likes/edits/deletes update without a reload.
+	let posts = $state<FeedPost[]>(untrack(() => structuredClone(data.posts)));
+
+	// Sets the heart and moves the count shown on the page with it. LikeButton calls this on a
+	// tap and again on a rollback; it does the saving itself. The count only changes on the
+	// page; a reload shows the loaded count again.
+	function setLikeOnPage(post: FeedPost, liked: boolean) {
+		if (post.likedByMe === liked) {
+			return;
+		}
+		post.likedByMe = liked;
+		if (liked) {
+			post.likeCount += 1;
+		} else {
+			post.likeCount -= 1;
+		}
+	}
+
+	function removePostFromPage(postId: number) {
+		posts = posts.filter((post) => post.id !== postId);
+	}
+
+	function updatePostOnPage(post: FeedPost, body: string) {
+		post.body = body;
+		post.edited = true;
+	}
 
 	const group = $derived.by(() => {
 		if (membershipOverride && membershipOverride.groupId === data.group.id) {
@@ -156,9 +186,26 @@
 		{/if}
 	</Card>
 
-	<Card>
-		<p class="coming-soon">Group posts are coming in the next step.</p>
-	</Card>
+	{#if group.myStatus === 'active'}
+		<PostComposer name={data.user.name} groupId={group.id} />
+	{:else}
+		<Card>
+			<p class="join-hint">Join this group to post.</p>
+		</Card>
+	{/if}
+
+	{#each posts as post (post.id)}
+		<PostCard
+			{post}
+			onlikechange={(liked) => setLikeOnPage(post, liked)}
+			onedit={(body) => updatePostOnPage(post, body)}
+			ondelete={() => removePostFromPage(post.id)}
+		/>
+	{:else}
+		<Card>
+			<p class="join-hint">No posts in this group yet.</p>
+		</Card>
+	{/each}
 </div>
 
 <style>
@@ -277,7 +324,7 @@
 		white-space: pre-line;
 	}
 
-	.coming-soon {
+	.join-hint {
 		margin: 0;
 		font-size: 14px;
 		color: var(--text-muted);

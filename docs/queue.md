@@ -10,8 +10,8 @@ Updated 2026-12-19.
   - [x] Frontend: committed (`affc404`)
 - [ ] Community groups — Flow 3, group feed (`docs/community_groups_plan.md`):
   - [x] Database: skipped
-  - [x] Backend: written + reviewed, waiting for your review/commit
-  - [ ] Frontend
+  - [x] Backend: committed (`9c7500b`)
+  - [x] Frontend: written + reviewed, waiting for your review/commit
 
 ## Up next
 

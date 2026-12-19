@@ -78,9 +78,15 @@ export async function uploadMediaFile(file: File): Promise<{ key: string } | { e
 // Step 3: creates the post. mediaKeys are in the order the media should show.
 export async function createCommunityPost(
 	body: string,
-	mediaKeys: string[]
+	mediaKeys: string[],
+	groupId?: number
 ): Promise<{ post: LatestPost } | { error: string }> {
-	const response = await postJson('/community/posts', { body, media: mediaKeys });
+	// groupId is left out entirely for the main feed; the server rejects an empty one
+	const payload: { body: string; media: string[]; groupId?: number } = { body, media: mediaKeys };
+	if (groupId !== undefined) {
+		payload.groupId = groupId;
+	}
+	const response = await postJson('/community/posts', payload);
 	if (response === null) {
 		return { error: NETWORK_ERROR_MESSAGE };
 	}
