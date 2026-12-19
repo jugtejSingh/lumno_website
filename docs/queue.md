@@ -11,11 +11,15 @@ Updated 2026-12-19.
 - [ ] Community groups — Flow 3, group feed (`docs/community_groups_plan.md`):
   - [x] Database: skipped
   - [x] Backend: committed (`9c7500b`)
-  - [x] Frontend: written + reviewed, waiting for your review/commit
+  - [x] Frontend: committed (`78ca7b0`)
+- [ ] Community groups — Flow 4a, edit group info (`docs/community_groups_plan.md`):
+  - [x] Database: nothing needed for 4a–4c (columns exist in `0010`)
+  - [x] Backend: written + reviewed, waiting for your review/commit
+  - [ ] Frontend
 
 ## Up next
 
-- [ ] Community groups — Flows 4–6 (`docs/community_groups_plan.md`, schema in `docs/community_groups_schema.md`)
+- [ ] Community groups — Flows 4b, 4c, 5, 6 (`docs/community_groups_plan.md`, schema in `docs/community_groups_schema.md`)
 
 ## Done
 

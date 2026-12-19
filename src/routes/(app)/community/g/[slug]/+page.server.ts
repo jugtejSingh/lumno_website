@@ -4,6 +4,7 @@ import {
 	findGroupBySlug,
 	joinGroup,
 	leaveGroup,
+	updateGroupInfo,
 	type GroupMembershipActionResult
 } from '$lib/server/communityGroups';
 import { listGroupPosts } from '$lib/server/communityPosts';
@@ -48,7 +49,38 @@ async function runMembershipAction(
 	};
 }
 
+// Reads a form field as text, or an empty string when it is missing or not text.
+function readTextField(formData: FormData, fieldName: string): string {
+	const value = formData.get(fieldName);
+	return typeof value === 'string' ? value : '';
+}
+
 export const actions: Actions = {
 	joinGroup: async (event) => runMembershipAction(event, joinGroup),
-	leaveGroup: async (event) => runMembershipAction(event, leaveGroup)
+	leaveGroup: async (event) => runMembershipAction(event, leaveGroup),
+
+	updateGroup: async (event) => {
+		const therapistId = event.locals.therapistId!;
+		const formData = await event.request.formData();
+		const rawGroupId = readTextField(formData, 'groupId');
+		const name = readTextField(formData, 'name');
+		const description = readTextField(formData, 'description');
+		const rules = readTextField(formData, 'rules');
+		const tags = readTextField(formData, 'tags');
+
+		const result = await updateGroupInfo(therapistId, rawGroupId, {
+			name,
+			description,
+			rules,
+			tags
+		});
+		if (!result.ok) {
+			return fail(result.status, {
+				updateGroupError: result.message,
+				values: { name, description, rules, tags }
+			});
+		}
+
+		return { updatedGroup: result.group };
+	}
 };

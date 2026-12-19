@@ -642,6 +642,77 @@ export async function leaveGroup(
 	});
 }
 
+export type UpdateGroupInfoResult =
+	| {
+			ok: true;
+			group: {
+				id: number;
+				slug: string;
+				name: string;
+				description: string;
+				rules: string | null;
+				tags: string[];
+			};
+	  }
+	| { ok: false; status: 400 | 403 | 404; message: string };
+
+function refuseUpdateGroupInfo(status: 400 | 403 | 404, message: string): UpdateGroupInfoResult {
+	return { ok: false, status, message };
+}
+
+// Lets the founder or an active admin change a group's name, description, rules and tags.
+// The slug is never touched, so existing links keep working.
+export async function updateGroupInfo(
+	therapistId: string,
+	rawGroupId: string,
+	input: CreateGroupInput
+): Promise<UpdateGroupInfoResult> {
+	const groupId = parsePostId(rawGroupId);
+	if (groupId === null) {
+		return refuseUpdateGroupInfo(400, 'Invalid group id');
+	}
+
+	const validated = validateCreateGroupInput(input);
+	if (!validated.ok) {
+		return refuseUpdateGroupInfo(400, validated.message);
+	}
+	const { fields } = validated;
+
+	return db.transaction(async (tx) => {
+		if (!(await findVisibleGroupInTx(tx, groupId))) {
+			return refuseUpdateGroupInfo(404, 'Group not found');
+		}
+
+		const membership = await findMembershipInTx(tx, groupId, therapistId);
+		const isActive = membership?.status === 'active';
+		const canEdit = membership?.role === 'founder' || membership?.role === 'admin';
+		if (!isActive || !canEdit) {
+			return refuseUpdateGroupInfo(403, "Only the group's founder and admins can edit it");
+		}
+
+		const [saved] = await tx
+			.update(communityGroup)
+			.set({
+				name: fields.name,
+				description: fields.description,
+				rules: fields.rules,
+				tags: fields.tags,
+				updatedAt: new Date()
+			})
+			.where(eq(communityGroup.id, groupId))
+			.returning({
+				id: communityGroup.id,
+				slug: communityGroup.slug,
+				name: communityGroup.name,
+				description: communityGroup.description,
+				rules: communityGroup.rules,
+				tags: communityGroup.tags
+			});
+
+		return { ok: true, group: saved };
+	});
+}
+
 export type GroupForPostingResult =
 	| { ok: true; group: { id: number; slug: string; name: string } }
 	| { ok: false; status: 400 | 403; message: string };

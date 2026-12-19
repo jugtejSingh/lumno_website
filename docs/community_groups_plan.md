@@ -113,6 +113,38 @@ Already works on any page, no change needed: like, comment, edit and delete form
   - **Founder only:** delete group (sets `deletedAt`, hiding the group and its posts).
 - **Stages:** Database skipped → Backend → Frontend → Review.
 
+#### Flow 4 — proposed split (each its own backend → frontend → review → commit)
+
+- **4a — Edit group info** (name, description, rules, tags). Planned below.
+- **4b — Delete group** (founder only).
+- **4c — Cover image** (upload, remove, serve).
+- **Database for 4a–4c: done once, nothing to change.** `cover_s3_key`, `deleted_at` and the
+  info columns already exist (`0010_community_groups.sql`).
+- **Your answers (approved 2026-12-19):** split and order OK; edit in a pre-filled modal like
+  `CreateGroupDialog`; admins get the same Edit button as the founder.
+
+#### Flow 4a — Edit group info: plan
+
+- **Goal:** the founder and admins can change the group's name, description, rules and tags from
+  the group page. The slug never changes, so links keep working.
+- **Options (backend):** (a) an `updateGroup` form action on `/community/g/[slug]` (recommended,
+  matches the "prefer form actions" rule); (b) a `PATCH` endpoint (no reason to need one).
+- **Database:** skipped. All the columns already exist.
+- **Backend files:**
+  - `src/lib/server/communityGroups.ts`: new `updateGroupInfo(therapistId, rawGroupId, input)`.
+    - Parses the id (400 if bad) and validates the fields with the existing
+      `validateCreateGroupInput` (same rules as creating a group).
+    - In one transaction: the group must be visible (`findVisibleGroupInTx`, else 404), and the
+      viewer must be `active` with role `founder` or `admin` (`findMembershipInTx`, else 403).
+    - Updates name, description, rules and tags, then returns the saved values.
+  - `src/routes/(app)/community/g/[slug]/+page.server.ts`: new `updateGroup` action. Reads
+    `groupId`, `name`, `description`, `rules`, `tags` the same way `createGroup` does. On failure
+    it returns `fail(status, { updateGroupError, values })`, and on success `{ updatedGroup }`.
+- **Decisions / risks:** no rate limit on edits (only admins can edit, and it's a prototype). The
+  error message wording is the same as for creating a group.
+- **Tests for later:** a non-admin gets 403, a deleted group gets 404, invalid fields get 400, and
+  the slug doesn't change after a rename.
+
 ### Flow 5 — Member list, roles, bans & founder handover
 
 - **Features:**
@@ -156,3 +188,12 @@ Nothing serious. Composer/join line follow live membership (join/leave updates i
 - **nit** `src/lib/components/Community/PostHeader.svelte:26` — screen readers hear just the group name with no context; e.g. `aria-label="Posted in {name}"` or visible "in {name}". Now.
 - **nit** `src/routes/(app)/community/g/[slug]/+page.svelte:206` — empty state reuses the `.join-hint` class (renamed from `.coming-soon`); naming only. Now.
 - **nit** `src/routes/(app)/community/g/[slug]/+page.svelte:29` — `posts` is copied once with `untrack`, so a client-side navigation from one group page straight to another (component reused) would keep the old group's posts. No in-page link does that today. Edge case, ignore.
+
+### Flow 4a — Backend
+
+Nothing serious. Auth is right (visible group → 404, `active` founder/admin only → 403, checked in one transaction), slug never touched, status codes match the plan; type-check clean apart from the 2 known test calls.
+
+- **nit** `src/routes/(app)/community/g/[slug]/+page.server.ts:65` — the group comes from the form's `groupId`, not the page's `[slug]`, so a post to `/g/a?/updateGroup` can edit group `b` (only if you're its founder/admin, so no hole). Same as join/leave. Now (no change needed).
+- **nit** `src/routes/(app)/community/g/[slug]/+page.server.ts:69` — a missing `rules` or `tags` field reads as `''`, so it clears them (full replace, not partial). Fine while the modal always sends every field. Now.
+- **nit** `src/lib/server/communityGroups.ts:673` — length checks use JS `.length` (UTF-16 units) but the DB check uses `char_length` (code points): a name like `😀a` passes the 3-char minimum in JS, then fails the DB check → 500 instead of 400. Already true for create; very rare. Now.
+- **nit** `src/lib/server/communityGroups.ts:693` — race: a founder deleting the group (Flow 4b) at the same moment as an admin's edit can still save the edit onto the just-deleted group. Harmless (group stays hidden). Later: Flow 4b, ignore.
