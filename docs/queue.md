@@ -1,17 +1,21 @@
 # Work queue
 
-Updated 2026-12-18.
+Updated 2026-12-19.
 
 ## In progress
 
 - [ ] Community groups — Flow 2 (`docs/community_groups_plan.md`):
   - [x] Database: skipped (migration `0010_community_groups.sql` already exists)
   - [x] Backend: approved
-  - [ ] Frontend: written, waiting for review
+  - [x] Frontend: committed (`affc404`)
+- [ ] Community groups — Flow 3, group feed (`docs/community_groups_plan.md`):
+  - [x] Database: skipped
+  - [x] Backend: written + reviewed, waiting for your review/commit
+  - [ ] Frontend
 
 ## Up next
 
-- [ ] Community groups — Flows 3–6 (`docs/community_groups_plan.md`, schema in `docs/community_groups_schema.md`)
+- [ ] Community groups — Flows 4–6 (`docs/community_groups_plan.md`, schema in `docs/community_groups_schema.md`)
 
 ## Done
 

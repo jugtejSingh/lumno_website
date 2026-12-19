@@ -17,6 +17,8 @@ export type FeedPost = {
 	likedByMe: boolean;
 	commentCount: number;
 	isMine: boolean;
+	// the group it was posted in, or null for a main-feed post
+	group: { slug: string; name: string } | null;
 };
 
 // A post as GET /community/posts returns it. Kept small for now; it grows into FeedPost as
@@ -40,6 +42,8 @@ export type LatestPost = {
 	};
 	// in display order; up to 4 photos and videos in any mix
 	media: LatestPostMedia[];
+	// the group it was posted in, or null for a main-feed post
+	group: { slug: string; name: string } | null;
 };
 
 export type GroupRole = 'founder' | 'admin' | 'member';

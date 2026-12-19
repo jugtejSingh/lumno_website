@@ -1,6 +1,7 @@
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireCommunityMember } from '$lib/server/communityMembership';
+import { findGroupForPosting } from '$lib/server/communityGroups';
 import { checkPostBody, createPost, listLatestPosts } from '$lib/server/communityPosts';
 import {
 	deleteMediaKeysBestEffort,
@@ -21,16 +22,17 @@ const MEDIA_ERROR_MESSAGES: Record<MediaVerifyError, string> = {
 };
 
 // GET /community/posts
-// The newest posts on the system, with their photos and videos.
+// The newest posts for the viewer (main feed plus their groups), with their photos and videos.
 export const GET: RequestHandler = async ({ locals }) => {
 	await requireCommunityMember(locals.therapistId!);
 
-	const posts = await listLatestPosts();
+	const posts = await listLatestPosts(locals.therapistId!);
 	return json({ posts });
 };
 
-// POST /community/posts   { "body"?: "...", "media"?: ["<key>", ...] }
-// Creates a post in the main feed. Needs text, media, or both. media keys come from
+// POST /community/posts   { "body"?: "...", "media"?: ["<key>", ...], "groupId"?: 12 }
+// Creates a post in the main feed, or in a group when groupId is given (you must be an active
+// member of it: 400 for a bad id, 403 otherwise). Needs text, media, or both. media keys come from
 // POST /community/posts/media, in the order they should show. Returns 201 { post }.
 // Validation runs before the limiter so a bad request doesn't use up the hour's posts.
 export const POST: RequestHandler = async ({ locals, request }) => {
@@ -55,6 +57,16 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 		error(400, 'Add some text or a photo or video');
 	}
 
+	let group = null;
+	const rawGroupId = requestBody.groupId;
+	if (rawGroupId !== undefined && rawGroupId !== null) {
+		const groupResult = await findGroupForPosting(therapistId, rawGroupId);
+		if (!groupResult.ok) {
+			error(groupResult.status, groupResult.message);
+		}
+		group = groupResult.group;
+	}
+
 	const { success } = await communityPostRatelimit.limit(therapistId);
 	if (!success) {
 		error(429, "You've posted a lot in the last hour. Please try again later.");
@@ -73,7 +85,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 
 	let post;
 	try {
-		post = await createPost(author, postText, locked.media);
+		post = await createPost(author, postText, locked.media, group);
 	} catch (err) {
 		// the same upload key sent again, e.g. a double-clicked Post button
 		if (isUniqueViolation(err)) {

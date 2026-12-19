@@ -1,9 +1,15 @@
-import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { therapist, user } from '$lib/server/db/schema';
-import { communityPost, communityPostMedia } from '$lib/server/db/community.schema';
+import {
+	communityGroup,
+	communityGroupMember,
+	communityPost,
+	communityPostMedia
+} from '$lib/server/db/community.schema';
 import { isCommunityMember } from '$lib/server/communityMembership';
 import { parsePostId } from '$lib/server/communityLikes';
+import { postGroupIsVisible } from '$lib/server/community/permissions';
 import { communityPostEditRatelimit } from '$lib/server/rateLimit';
 import { deleteObject } from '$lib/server/storage';
 import { logError } from '$lib/server/log';
@@ -55,25 +61,32 @@ async function loadMediaByPostId(postIds: number[]): Promise<Map<number, LatestP
 	return mediaByPostId;
 }
 
-// The newest posts on the system, newest first. Leaves out posts the author deleted or a
-// moderator hid.
-export async function listLatestPosts(): Promise<LatestPost[]> {
-	const rows = await db
-		.select({
-			id: communityPost.id,
-			body: communityPost.body,
-			createdAt: communityPost.createdAt,
-			editedAt: communityPost.editedAt,
-			authorName: user.name,
-			authorSlug: therapist.slug
-		})
-		.from(communityPost)
-		.innerJoin(therapist, eq(therapist.id, communityPost.therapistId))
-		.innerJoin(user, eq(user.id, therapist.userId))
-		.where(and(isNull(communityPost.deletedAt), isNull(communityPost.hiddenAt)))
-		.orderBy(desc(communityPost.id))
-		.limit(LATEST_POSTS_LIMIT);
+// The columns every feed query selects, so listLatestPosts and listGroupPosts map rows the same way.
+const feedPostColumns = {
+	id: communityPost.id,
+	body: communityPost.body,
+	createdAt: communityPost.createdAt,
+	editedAt: communityPost.editedAt,
+	authorName: user.name,
+	authorSlug: therapist.slug,
+	groupSlug: communityGroup.slug,
+	groupName: communityGroup.name
+};
 
+type FeedPostRow = {
+	id: number;
+	body: string;
+	createdAt: Date;
+	editedAt: Date | null;
+	authorName: string;
+	authorSlug: string;
+	// null for a main-feed post (the group left join found nothing)
+	groupSlug: string | null;
+	groupName: string | null;
+};
+
+// Turns feed rows into LatestPost objects, loading their media.
+async function buildLatestPosts(rows: FeedPostRow[]): Promise<LatestPost[]> {
 	const postIds: number[] = [];
 	for (const row of rows) {
 		postIds.push(row.id);
@@ -82,16 +95,81 @@ export async function listLatestPosts(): Promise<LatestPost[]> {
 
 	const posts: LatestPost[] = [];
 	for (const row of rows) {
+		let group: LatestPost['group'] = null;
+		if (row.groupSlug !== null && row.groupName !== null) {
+			group = { slug: row.groupSlug, name: row.groupName };
+		}
 		posts.push({
 			id: row.id,
 			body: row.body,
 			createdAt: row.createdAt,
 			edited: row.editedAt !== null,
 			author: { name: row.authorName, slug: row.authorSlug },
-			media: mediaByPostId.get(row.id) ?? []
+			media: mediaByPostId.get(row.id) ?? [],
+			group
 		});
 	}
 	return posts;
+}
+
+// The newest posts for this viewer, newest first: main-feed posts plus posts from groups the
+// viewer is an active member of. Leaves out posts the author deleted or a moderator hid, and
+// posts in a deleted or hidden group.
+export async function listLatestPosts(viewerTherapistId: string): Promise<LatestPost[]> {
+	const viewerActiveGroupIds = db
+		.select({ groupId: communityGroupMember.groupId })
+		.from(communityGroupMember)
+		.where(
+			and(
+				eq(communityGroupMember.therapistId, viewerTherapistId),
+				eq(communityGroupMember.status, 'active')
+			)
+		);
+	const inMainFeedOrViewersGroup = or(
+		isNull(communityPost.groupId),
+		inArray(communityPost.groupId, viewerActiveGroupIds)
+	);
+
+	const rows = await db
+		.select(feedPostColumns)
+		.from(communityPost)
+		.innerJoin(therapist, eq(therapist.id, communityPost.therapistId))
+		.innerJoin(user, eq(user.id, therapist.userId))
+		.leftJoin(communityGroup, eq(communityGroup.id, communityPost.groupId))
+		.where(
+			and(
+				isNull(communityPost.deletedAt),
+				isNull(communityPost.hiddenAt),
+				postGroupIsVisible(),
+				inMainFeedOrViewersGroup
+			)
+		)
+		.orderBy(desc(communityPost.id))
+		.limit(LATEST_POSTS_LIMIT);
+
+	return buildLatestPosts(rows);
+}
+
+// One group's newest posts, newest first, without deleted or hidden posts. The caller has already
+// checked the group is visible to the viewer.
+export async function listGroupPosts(groupId: number): Promise<LatestPost[]> {
+	const rows = await db
+		.select(feedPostColumns)
+		.from(communityPost)
+		.innerJoin(therapist, eq(therapist.id, communityPost.therapistId))
+		.innerJoin(user, eq(user.id, therapist.userId))
+		.leftJoin(communityGroup, eq(communityGroup.id, communityPost.groupId))
+		.where(
+			and(
+				eq(communityPost.groupId, groupId),
+				isNull(communityPost.deletedAt),
+				isNull(communityPost.hiddenAt)
+			)
+		)
+		.orderBy(desc(communityPost.id))
+		.limit(LATEST_POSTS_LIMIT);
+
+	return buildLatestPosts(rows);
 }
 
 export type PostBodyCheck = { ok: true; body: string } | { ok: false; message: string };
@@ -122,19 +200,25 @@ export type PostAuthor = {
 	slug: string;
 };
 
-// A new main-feed post (not in a group) with its media, in one transaction: either the post
-// and all its media are saved, or nothing is. body must have been through parsePostBody and
-// media through verifyUploadedMedia. Throws a unique violation if a media key is already on
-// another post. The author comes from the session, so it's returned as given.
+// A new post with its media, in one transaction: either the post and all its media are saved, or
+// nothing is. group is null for a main-feed post; otherwise the caller must already have checked
+// (findGroupForPosting) that the author is an active member. body must have been through
+// parsePostBody and media through verifyUploadedMedia. Throws a unique violation if a media key
+// is already on another post. The author comes from the session, so it's returned as given.
 export async function createPost(
 	author: PostAuthor,
 	body: string,
-	media: VerifiedMedia[]
+	media: VerifiedMedia[],
+	group: { id: number; slug: string; name: string } | null
 ): Promise<LatestPost> {
 	const inserted = await db.transaction(async (tx) => {
+		let groupId: number | null = null;
+		if (group !== null) {
+			groupId = group.id;
+		}
 		const [postRow] = await tx
 			.insert(communityPost)
-			.values({ therapistId: author.therapistId, body })
+			.values({ therapistId: author.therapistId, body, groupId })
 			.returning({ id: communityPost.id, createdAt: communityPost.createdAt });
 
 		if (media.length > 0) {
@@ -152,6 +236,10 @@ export async function createPost(
 		return postRow;
 	});
 
+	let postGroup: LatestPost['group'] = null;
+	if (group !== null) {
+		postGroup = { slug: group.slug, name: group.name };
+	}
 	const mediaByPostId = await loadMediaByPostId([inserted.id]);
 	return {
 		id: inserted.id,
@@ -159,7 +247,8 @@ export async function createPost(
 		createdAt: inserted.createdAt,
 		edited: false,
 		author: { name: author.name, slug: author.slug },
-		media: mediaByPostId.get(inserted.id) ?? []
+		media: mediaByPostId.get(inserted.id) ?? [],
+		group: postGroup
 	};
 }
 
@@ -234,8 +323,8 @@ function refuseEdit(status: 400 | 403 | 404 | 429, message: string): EditPostRes
 
 // Changes the text of one of your own posts, after every check, in this order: community member
 // (403), valid post id (400), body up to 5000 characters once trimmed with no NUL character (400),
-// rate limit (429), then a transaction matching your own non-deleted, non-hidden post (404 when
-// missing, deleted, hidden or not yours, so it never reveals other people's posts). Empty text is
+// rate limit (429), then a transaction matching your own non-deleted, non-hidden post in no group or
+// a live group (404 when missing, deleted, hidden, in a deleted or hidden group or not yours, so it never reveals other people's posts). Empty text is
 // allowed only when the post has attached media (400 otherwise). Sets edited_at so the page can
 // show "edited". Used by the `editPost` form action.
 export async function editPost(
@@ -265,11 +354,17 @@ export async function editPost(
 	}
 
 	const txResult = await db.transaction(async (tx) => {
+		// a post in a deleted or hidden group can't be edited (update can't join, so use a subquery)
+		const liveGroupIds = tx
+			.select({ id: communityGroup.id })
+			.from(communityGroup)
+			.where(and(isNull(communityGroup.deletedAt), isNull(communityGroup.hiddenAt)));
 		const ownVisiblePost = and(
 			eq(communityPost.id, postId),
 			eq(communityPost.therapistId, therapistId),
 			isNull(communityPost.deletedAt),
-			isNull(communityPost.hiddenAt)
+			isNull(communityPost.hiddenAt),
+			or(isNull(communityPost.groupId), inArray(communityPost.groupId, liveGroupIds))
 		);
 
 		if (body === '') {

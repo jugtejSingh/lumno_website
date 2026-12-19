@@ -4,58 +4,21 @@ import { deletePost, editPost, listLatestPosts } from '$lib/server/communityPost
 import { listJoinedGroups } from '$lib/server/communityGroups';
 import { setPostLike } from '$lib/server/communityLikes';
 import { addComment, deleteComment, editComment } from '$lib/server/communityComments';
-import { countLikesByPostId, type PostLikes } from '$lib/server/communityLikeCounts';
-import type { FeedPost, LatestPost } from '$lib/types/community';
-
-// LatestPost only carries what the GET returns so far. PostCard needs a full FeedPost, so the
-// likes and whether it's the viewer's own post are added here, and the parts that aren't built
-// yet (author line, edits, comments) get empty values.
-function toFeedPost(post: LatestPost, likes: PostLikes, isMine: boolean): FeedPost {
-	return {
-		id: post.id,
-		author: {
-			name: post.author.name,
-			headline: '',
-			slug: post.author.slug
-		},
-		body: post.body,
-		media: post.media,
-		createdAt: post.createdAt,
-		edited: post.edited,
-		likeCount: likes.likeCount,
-		likedByMe: likes.likedByMe,
-		commentCount: 0,
-		isMine
-	};
-}
-
-// For a post nobody has liked yet: no count, empty heart.
-const NO_LIKES: PostLikes = { likeCount: 0, likedByMe: false };
+import { buildFeedPosts } from '$lib/server/communityFeed';
 
 export const load: PageServerLoad = async ({ parent, locals }) => {
 	// wait for the membership redirect in +layout.server.ts before loading any member data
 	await parent();
 
-	const latestPosts = await listLatestPosts();
-
-	const postIds: number[] = [];
-	for (const latestPost of latestPosts) {
-		postIds.push(latestPost.id);
-	}
 	const viewerTherapistId = locals.therapistId!;
 	// slugs are unique, so the same slug means the same therapist
 	const viewerSlug = locals.therapist!.slug;
-	const [likesByPostId, joinedGroups] = await Promise.all([
-		countLikesByPostId(postIds, viewerTherapistId),
+
+	const latestPosts = await listLatestPosts(viewerTherapistId);
+	const [posts, joinedGroups] = await Promise.all([
+		buildFeedPosts(latestPosts, viewerTherapistId, viewerSlug),
 		listJoinedGroups(viewerTherapistId)
 	]);
-
-	const posts: FeedPost[] = [];
-	for (const latestPost of latestPosts) {
-		const likes = likesByPostId.get(latestPost.id) ?? NO_LIKES;
-		const isMine = latestPost.author.slug === viewerSlug;
-		posts.push(toFeedPost(latestPost, likes, isMine));
-	}
 	return { posts, joinedGroups };
 };
 

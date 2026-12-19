@@ -641,3 +641,53 @@ export async function leaveGroup(
 		};
 	});
 }
+
+export type GroupForPostingResult =
+	| { ok: true; group: { id: number; slug: string; name: string } }
+	| { ok: false; status: 400 | 403; message: string };
+
+function refuseGroupForPosting(status: 400 | 403, message: string): GroupForPostingResult {
+	return { ok: false, status, message };
+}
+
+// Checks a viewer may post in the group named by a request's `groupId` (a number or numeric
+// string): 400 when it isn't a positive whole number, 403 when the group is missing, deleted or
+// hidden, or the viewer isn't an `active` member (same message, so it doesn't reveal which).
+// Used by POST /community/posts.
+export async function findGroupForPosting(
+	therapistId: string,
+	rawGroupId: unknown
+): Promise<GroupForPostingResult> {
+	let groupIdText = '';
+	if (typeof rawGroupId === 'number') {
+		groupIdText = String(rawGroupId);
+	} else if (typeof rawGroupId === 'string') {
+		groupIdText = rawGroupId.trim();
+	}
+	const groupId = parsePostId(groupIdText);
+	if (groupId === null) {
+		return refuseGroupForPosting(400, 'Invalid group');
+	}
+
+	const [group] = await db
+		.select({
+			id: communityGroup.id,
+			slug: communityGroup.slug,
+			name: communityGroup.name,
+			deletedAt: communityGroup.deletedAt,
+			hiddenAt: communityGroup.hiddenAt
+		})
+		.from(communityGroup)
+		.where(eq(communityGroup.id, groupId));
+	const joinMessage = 'Join this group to post in it';
+	if (!group || group.deletedAt !== null || group.hiddenAt !== null) {
+		return refuseGroupForPosting(403, joinMessage);
+	}
+
+	const membership = await groupRole(therapistId, group.id);
+	if (membership === null || membership.status !== 'active') {
+		return refuseGroupForPosting(403, joinMessage);
+	}
+
+	return { ok: true, group: { id: group.id, slug: group.slug, name: group.name } };
+}

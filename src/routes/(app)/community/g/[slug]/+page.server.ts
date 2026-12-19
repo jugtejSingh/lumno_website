@@ -6,6 +6,8 @@ import {
 	leaveGroup,
 	type GroupMembershipActionResult
 } from '$lib/server/communityGroups';
+import { listGroupPosts } from '$lib/server/communityPosts';
+import { buildFeedPosts } from '$lib/server/communityFeed';
 
 export const load: PageServerLoad = async ({ parent, locals, params }) => {
 	await parent();
@@ -15,7 +17,11 @@ export const load: PageServerLoad = async ({ parent, locals, params }) => {
 		error(404, 'Group not found');
 	}
 
-	return { group };
+	const latestPosts = await listGroupPosts(group.id);
+	const viewerSlug = locals.therapist!.slug;
+	const posts = await buildFeedPosts(latestPosts, locals.therapistId!, viewerSlug);
+
+	return { group, posts };
 };
 
 async function runMembershipAction(

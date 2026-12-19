@@ -61,6 +61,28 @@ and create flow.
     `active` member**, with a small group badge/link on each group post.
 - **Stages:** Database skipped → Backend → Frontend → Review.
 
+#### Flow 3 — Backend (detail)
+
+- **Visible post** = not deleted, not hidden, and (no group, or its group isn't deleted/hidden).
+  Any community member can read a public group's posts (schema doc: "anyone in the community can
+  read any group"), so likes/comments follow that same rule. Only **posting** needs `active`
+  membership.
+- `communityPosts.ts`:
+  - `listLatestPosts(viewerId)`: main-feed posts + posts from groups where the viewer is `active`;
+    each post gets `group: { slug, name } | null`.
+  - `listGroupPosts(groupId)`: one group's visible posts, newest first.
+  - `createPost(author, body, media, group)`: saves `groupId`; returns the group on the post.
+  - `editPost`: also refuses (404) a post whose group is deleted/hidden. `deletePost` unchanged.
+- `communityLikes.findVisiblePost`: adds the group check (drops the `TODO(groups)`).
+- `community/media/[mediaId]`: same group check.
+- `POST /community/posts`: optional `groupId`; 400 if not a valid id, 403 if the viewer isn't an
+  `active` member of a visible group (`findGroupForPosting`, via `groupRole`).
+- `LatestPost` type: new `group` field.
+- `toFeedPost` / like-count assembly moves from `/community/+page.server.ts` into
+  `$lib/server/communityFeed.ts` (`buildFeedPosts`) so `/community/g/[slug]` can reuse it.
+- `/community/g/[slug]/+page.server.ts` load: adds `posts`. Like/comment/edit/delete forms post
+  to the existing `/community` actions (frontend stage).
+
 ### Flow 4 — Edit group info, cover image & delete group
 
 - **Features:**
@@ -90,3 +112,15 @@ and create flow.
   - When turning "List Me in the Community" back on, set their `away` rows back to `active`
     (`role = 'member'`, new `joinedAt`), leaving `left`, `removed`, and `banned` rows untouched.
 - **Stages:** Database skipped → Backend → Tests → Review.
+
+## Reviews
+
+### Flow 3 — Backend
+
+Nothing serious. Visibility check is applied on every post read path (feed, group feed, likes, comments list/add via `findVisiblePost`, media, edit); type-check clean apart from the known test calls.
+
+- **risk** `src/lib/server/communityLikes.ts:21` — a `banned`/`removed` group member can still like and comment on that group's posts (any community member can). Fine for now by design; decide when bans exist. Later: Flow 5.
+- **nit** `src/lib/server/communityGroups.ts:661` — `groupId: ""` or `false` gives 400 "Invalid group" rather than a main-feed post. Arguably correct; client just must omit the field. Now (no change needed).
+- **nit** `src/routes/(app)/community/posts/+server.ts:60` — group lookup (2 queries) runs before the rate limiter, so refused requests aren't limited. Cheap queries; ignore for a prototype. Now.
+- **nit** `src/lib/server/communityPosts.ts:118,153` — feeds order by `id` but the index is `(group_id, created_at, id)`, and the main feed's `OR … IN (subquery)` won't use an index well. Only matters at scale. Later.
+- **nit** tests: `listLatestPosts()` without args fails type-check in 2 unit tests (known; tests come last).

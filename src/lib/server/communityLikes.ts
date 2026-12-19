@@ -1,7 +1,8 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { communityPost, communityPostLike } from '$lib/server/db/community.schema';
+import { communityGroup, communityPost, communityPostLike } from '$lib/server/db/community.schema';
 import { isCommunityMember } from '$lib/server/communityMembership';
+import { postGroupIsVisible } from '$lib/server/community/permissions';
 import { communityLikeRatelimit } from '$lib/server/rateLimit';
 
 // Liking and unliking community posts. Plan: docs/community_post_likes_plan.md.
@@ -16,18 +17,18 @@ export type VisiblePost = {
 // This is the one "can this viewer see this post" check for likes.
 // TODO(blocks): when blocking is built, take the viewer's id and return null when the viewer
 // and the author have blocked each other in either direction.
-// TODO(groups): group posts aren't shown anywhere yet. Once they are, a viewer who isn't an
-// active member of the post's group must get null here too, or they could like a group post by
-// guessing its id.
+// Public groups: any community member can see their posts, unless the group is deleted or hidden.
 export async function findVisiblePost(postId: number): Promise<VisiblePost | null> {
 	const [row] = await db
 		.select({ id: communityPost.id, authorTherapistId: communityPost.therapistId })
 		.from(communityPost)
+		.leftJoin(communityGroup, eq(communityGroup.id, communityPost.groupId))
 		.where(
 			and(
 				eq(communityPost.id, postId),
 				isNull(communityPost.deletedAt),
-				isNull(communityPost.hiddenAt)
+				isNull(communityPost.hiddenAt),
+				postGroupIsVisible()
 			)
 		);
 	return row ?? null;

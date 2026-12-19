@@ -2,8 +2,9 @@ import { error } from '@sveltejs/kit';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { RequestHandler } from './$types';
 import { db } from '$lib/server/db';
-import { communityPost, communityPostMedia } from '$lib/server/db/community.schema';
+import { communityGroup, communityPost, communityPostMedia } from '$lib/server/db/community.schema';
 import { requireCommunityMember } from '$lib/server/communityMembership';
+import { postGroupIsVisible } from '$lib/server/community/permissions';
 import { parsePostId } from '$lib/server/communityLikes';
 import { signedUrl } from '$lib/server/storage';
 
@@ -22,11 +23,13 @@ export const GET: RequestHandler = async ({ locals, params }) => {
 		.select({ s3Key: communityPostMedia.s3Key })
 		.from(communityPostMedia)
 		.innerJoin(communityPost, eq(communityPost.id, communityPostMedia.postId))
+		.leftJoin(communityGroup, eq(communityGroup.id, communityPost.groupId))
 		.where(
 			and(
 				eq(communityPostMedia.id, mediaId),
 				isNull(communityPost.deletedAt),
-				isNull(communityPost.hiddenAt)
+				isNull(communityPost.hiddenAt),
+				postGroupIsVisible()
 			)
 		);
 	if (!row) {

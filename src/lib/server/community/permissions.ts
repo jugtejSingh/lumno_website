@@ -1,6 +1,6 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull, or, type SQL } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { communityGroupMember } from '$lib/server/db/community.schema';
+import { communityGroup, communityGroupMember } from '$lib/server/db/community.schema';
 import { isCommunityMember } from '$lib/server/communityMembership';
 import type { GroupMembershipStatus, GroupRole } from '$lib/types/community';
 
@@ -39,4 +39,13 @@ export async function canViewGroupContent(
 		return false;
 	}
 	return isCommunityMember(therapistId);
+}
+
+// SQL condition for queries that left join communityGroup onto communityPost: true for a main-feed
+// post, or for a post whose group isn't deleted or hidden. Public groups: any community member can
+// see their posts, so no membership check here.
+export function postGroupIsVisible(): SQL {
+	const noGroup = isNull(communityGroup.id);
+	const groupIsLive = and(isNull(communityGroup.deletedAt), isNull(communityGroup.hiddenAt));
+	return or(noGroup, groupIsLive)!;
 }
