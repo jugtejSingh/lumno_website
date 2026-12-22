@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { applyAction, enhance } from '$app/forms';
 	import type { ActionResult, SubmitFunction } from '@sveltejs/kit';
-	import { toast } from 'svelte-sonner';
 	import Button from '$lib/components/utils/Button.svelte';
+	import ConfirmDialog from '$lib/components/utils/ConfirmDialog.svelte';
 	import Card from '$lib/components/utils/Card.svelte';
 	import PostHeader from '$lib/components/Community/PostHeader.svelte';
 	import PostText from '$lib/components/Community/PostText.svelte';
@@ -68,6 +68,8 @@
 	}
 
 	let deleting = $state(false);
+	let deleteOpen = $state(false);
+	let deleteError = $state('');
 	let editing = $state(false);
 	let editBody = $state('');
 	let editSubmitting = $state(false);
@@ -125,19 +127,29 @@
 		};
 	};
 
-	const deletePostWithoutReload: SubmitFunction = ({ cancel }) => {
-		if (!confirm('Delete this post?')) {
-			cancel();
+	function openDeleteDialog() {
+		deleteError = '';
+		deleteOpen = true;
+	}
+
+	function closeDeleteDialog() {
+		if (deleting) {
 			return;
 		}
+		deleteError = '';
+		deleteOpen = false;
+	}
 
+	const deletePostWithoutReload: SubmitFunction = () => {
 		deleting = true;
+		deleteError = '';
 
 		return async ({ result }) => {
 			deleting = false;
 
 			// No update() on success: it would reload the whole feed.
 			if (result.type === 'success') {
+				deleteOpen = false;
 				ondelete();
 				return;
 			}
@@ -147,7 +159,7 @@
 				return;
 			}
 
-			toast.error(readPostFailureMessage(result, DELETE_FALLBACK_ERROR_MESSAGE));
+			deleteError = readPostFailureMessage(result, DELETE_FALLBACK_ERROR_MESSAGE);
 		};
 	};
 </script>
@@ -161,17 +173,14 @@
 					<button type="button" class="owner-button" onclick={openEditBox} disabled={deleting}>
 						Edit
 					</button>
-					<form
-						class="delete-form"
-						method="POST"
-						action="/community?/deletePost"
-						use:enhance={deletePostWithoutReload}
+					<button
+						type="button"
+						class="owner-button delete-button"
+						onclick={openDeleteDialog}
+						disabled={deleting}
 					>
-						<input type="hidden" name="postId" value={post.id} />
-						<button type="submit" class="owner-button delete-button" disabled={deleting}>
-							{deleting ? 'Deleting…' : 'Delete'}
-						</button>
-					</form>
+						Delete
+					</button>
 				</div>
 			{/if}
 		</div>
@@ -272,6 +281,19 @@
 	</article>
 </Card>
 
+<ConfirmDialog
+	open={deleteOpen}
+	title="Delete post"
+	action="/community?/deletePost"
+	submit={deletePostWithoutReload}
+	busy={deleting}
+	error={deleteError}
+	onclose={closeDeleteDialog}
+>
+	<input type="hidden" name="postId" value={post.id} />
+	Delete this post? This can't be undone.
+</ConfirmDialog>
+
 {#if viewerStartIndex !== null}
 	<MediaViewer {post} startIndex={viewerStartIndex} onclose={closeViewer} {onlikechange} />
 {/if}
@@ -294,10 +316,6 @@
 		display: flex;
 		align-items: center;
 		gap: 2px;
-		flex-shrink: 0;
-	}
-
-	.delete-form {
 		flex-shrink: 0;
 	}
 

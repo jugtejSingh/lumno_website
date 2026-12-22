@@ -8,6 +8,7 @@
 	import GroupIcon from '$lib/components/Community/GroupIcon.svelte';
 	import PostComposer from '$lib/components/Community/PostComposer.svelte';
 	import PostCard from '$lib/components/Community/PostCard.svelte';
+	import ConfirmDialog from '$lib/components/utils/ConfirmDialog.svelte';
 	import EditGroupDialog from '$lib/components/Community/EditGroupDialog.svelte';
 	import { formatMemberCount } from '$lib/community';
 	import { untrack } from 'svelte';
@@ -73,6 +74,21 @@
 
 	const canDelete = $derived(group.myStatus === 'active' && group.myRole === 'founder');
 	let deleting = $state(false);
+	let deleteOpen = $state(false);
+	let deleteError = $state('');
+
+	function openDeleteDialog() {
+		deleteError = '';
+		deleteOpen = true;
+	}
+
+	function closeDeleteDialog() {
+		if (deleting) {
+			return;
+		}
+		deleteError = '';
+		deleteOpen = false;
+	}
 
 	const roleLabel = $derived.by(() => {
 		if (group.myStatus !== 'active') return null;
@@ -117,14 +133,9 @@
 		};
 	}
 
-	const submitDeleteGroup: SubmitFunction = ({ cancel }) => {
-		const confirmed = confirm("Delete this group? This can't be undone.");
-		if (!confirmed) {
-			cancel();
-			return;
-		}
-
+	const submitDeleteGroup: SubmitFunction = () => {
 		deleting = true;
+		deleteError = '';
 
 		return async ({ result }) => {
 			if (result.type === 'redirect') {
@@ -143,7 +154,7 @@
 					message = serverMessage;
 				}
 			}
-			toast.error(message);
+			deleteError = message;
 		};
 	};
 </script>
@@ -180,12 +191,7 @@
 								</Button>
 							{/if}
 							{#if canDelete}
-								<form method="POST" action="?/deleteGroup" use:enhance={submitDeleteGroup}>
-									<input type="hidden" name="groupId" value={group.id} />
-									<Button type="submit" variant="secondary" size="sm" disabled={deleting}>
-										{deleting ? 'Deleting…' : 'Delete group'}
-									</Button>
-								</form>
+								<Button variant="secondary" size="sm" onclick={openDeleteDialog}>Delete group</Button>
 							{/if}
 							{#if group.myRole !== 'founder'}
 								<form
@@ -240,6 +246,20 @@
 	</Card>
 
 	<EditGroupDialog open={editOpen} onclose={() => (editOpen = false)} {group} />
+
+	<ConfirmDialog
+		open={deleteOpen}
+		title="Delete group"
+		action="?/deleteGroup"
+		submit={submitDeleteGroup}
+		busy={deleting}
+		error={deleteError}
+		confirmLabel="Delete group"
+		onclose={closeDeleteDialog}
+	>
+		<input type="hidden" name="groupId" value={group.id} />
+		Delete <strong>{group.name}</strong>? This can't be undone.
+	</ConfirmDialog>
 
 	{#if group.myStatus === 'active'}
 		<PostComposer name={data.user.name} groupId={group.id} />

@@ -117,7 +117,8 @@ Already works on any page, no change needed: like, comment, edit and delete form
 
 - **4a — Edit group info** (name, description, rules, tags). Planned below.
 - **4b — Delete group** (founder only).
-- **4c — Cover image** (upload, remove, serve).
+- **4c — Cover image** (upload, remove, serve). **Skipped for now (2026-12-22).** The
+  `cover_s3_key` column stays, unused and always empty.
 - **Database for 4a–4c: done once, nothing to change.** `cover_s3_key`, `deleted_at` and the
   info columns already exist (`0010_community_groups.sql`).
 - **Your answers (approved 2026-12-19):** split and order OK; edit in a pre-filled modal like
@@ -226,6 +227,48 @@ Already works on any page, no change needed: like, comment, edit and delete form
 - **Tests for later:** an admin or member gets 403; a group that's already deleted gets 404; a
   deleted group's page gives 404 and its posts disappear from the main feed.
 
+#### Flow 4b — Delete group: plan (frontend)
+
+- **Goal:** the founder sees a **Delete group** button on the group page. They confirm in a plain
+  modal, then land on `/community/groups` with a `Group deleted` toast.
+- **Questions for you:**
+  1. Which confirm modal: the browser's own `confirm()`, as `PostCard` uses for deleting a post, or
+     our own `Dialog`?
+  2. Button text: `Delete group`, styled `secondary` next to `Edit group`? `Button` has no red
+     "danger" variant. Should I add one, or leave it for later?
+- **Options:**
+  - (a) **Native `confirm('Delete this group? This can't be undone.')`** inside the form's
+    `enhance` callback (recommended). It's about 25 lines in `+page.svelte`, it needs no new
+    component, and it works the same way as post delete. Con: it looks like the browser, not
+    like our app.
+  - (b) A new `DeleteGroupDialog.svelte` built on `Dialog`, with Cancel and Delete buttons and
+    an error line, like `EditGroupDialog`. Con: about 80 more lines and one more component.
+- **Files (option a):** `src/routes/(app)/community/g/[slug]/+page.svelte`:
+  - Shows `canDelete = myStatus === 'active' && myRole === 'founder'`.
+  - Adds a `<form action="?/deleteGroup">` with a hidden `groupId` and a `Delete group` button
+    (`Deleting…` while the request runs), next to `Edit group`.
+  - The `enhance` callback calls `cancel()` if the founder says no to the confirm.
+  - On a `redirect` result it shows `toast.success('Group deleted')`, then
+    `applyAction(result)`.
+  - On `failure` it shows a `toast.error` with `deleteGroupError`, or a fallback message.
+- **Decisions / risks:** I'd show the toast just before navigating. Sonner's toaster sits in the
+  layout, so the toast stays on screen after the page changes.
+- **Your answers (approved 2026-12-22):** option (a), native `confirm()`; grey `secondary`
+  button, no danger variant.
+- **Tests for later:** only the founder sees Delete; cancelling the confirm sends nothing; after
+  a delete the founder lands on `/community/groups` and sees the toast.
+
+#### Flow 4b — Delete group: change (own modal instead of `confirm()`)
+
+- **Approved 2026-12-22:** inline `Dialog` in `g/[slug]/+page.svelte`, no new component. Error
+  shows inside the modal (stays open); default button colour, no danger variant. Other
+  `confirm()` uses queued in `docs/queue.md`, one at a time.
+- **Change:** header button opens the modal; the `?/deleteGroup` form moves into it with
+  Cancel + Delete group; `submitDeleteGroup` drops `confirm()`/`cancel()`; failures set
+  `deleteError` instead of a toast.
+- **Tests for later:** modal opens on click; Cancel sends nothing; failure keeps modal open with
+  the error.
+
 ### Flow 5 — Member list, roles, bans & founder handover
 
 - **Features:**
@@ -294,3 +337,18 @@ Nothing serious. Auth matches the plan (bad id → 400, deleted/hidden group →
 
 - **nit** `src/lib/server/communityComments.ts:327` — `editComment` has no post or group check, so a crafted request can still edit your own comment on a deleted group's post. Nothing is shown to anyone (the comments can't be listed), and it was already true for hidden posts. Ignore. Now.
 - **nit** `src/lib/server/communityGroups.ts:736` — a founder can't delete a group a moderator has hidden (404). Probably fine. Now (no change needed).
+
+### Flow 4b — Frontend
+
+Nothing serious. Matches the plan: `canDelete` is `active` + `founder` only, `cancel()` on a "no" sends nothing, the toast fires before `applyAction` and the root-layout `Toaster` keeps it on screen, failure/error results reset `deleting` and show `deleteGroupError` or the fallback.
+
+- **nit** `src/routes/(app)/community/g/[slug]/+page.svelte:130` — any `redirect` result shows "Group deleted", including the hooks' `/(app)` gate sending an expired session to `/login`. Check `result.location === '/community/groups'` before the toast if it bothers you. Same pattern as the 4a `EditGroupDialog` nit. Now.
+- **nit** `src/routes/(app)/community/g/[slug]/+page.svelte:139-146` — the failure-message lookup copies `readErrorMessage` (line 84) with a different key (`deleteGroupError` vs `groupMessage`); a `key` parameter on the helper would remove the copy. Now.
+
+### Flow 4b — Frontend change (own modal)
+
+Nothing serious. The form only mounts while the modal is open, `deleting` blocks a double submit and closing mid-request, and the error shows inline with `role="alert"`.
+
+- **nit** `src/routes/(app)/community/g/[slug]/+page.svelte:150-157` — if someone else already deleted the group (404) or the founder role changed (403), the modal just shows that message, and the user has to close it and reload. Edge case. Now (no change needed).
+- **nit** `src/routes/(app)/community/g/[slug]/+page.svelte:249-266` — the modal isn't wrapped in `canDelete`, so a founder handover while it's open leaves it open and the delete gets a 403. Later: Flow 5.
+- **nit** `src/routes/(app)/community/g/[slug]/+page.svelte:137-142` — after a redirect `deleting` stays `true`, so if `applyAction` throws the modal is stuck on "Deleting…". Very rare. Ignore.

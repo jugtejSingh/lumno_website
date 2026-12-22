@@ -11,6 +11,9 @@
 	import PaymentHistoryList from '$lib/components/Payments/PaymentHistoryList.svelte';
 	import ClientResources from '$lib/components/Resources/ClientResources.svelte';
 	import ClientNotesPanel from '$lib/components/Notes/ClientNotesPanel.svelte';
+	import ConfirmDialog from '$lib/components/utils/ConfirmDialog.svelte';
+	import { applyAction } from '$app/forms';
+	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$lib/enhance';
 	import { formatCurrency } from '$lib/format';
 	import type { ActionData, PageData } from './$types';
@@ -59,6 +62,45 @@
 		if (status === 'paused') return 'warning';
 		return 'danger';
 	}
+
+	const DELETE_CLIENT_FALLBACK_ERROR = "Couldn't delete this client. Please try again.";
+
+	let deleteOpen = $state(false);
+	let deletingClient = $state(false);
+	let deleteClientError = $state('');
+
+	function openDeleteDialog() {
+		deleteClientError = '';
+		deleteOpen = true;
+	}
+
+	function closeDeleteDialog() {
+		if (deletingClient) {
+			return;
+		}
+		deleteClientError = '';
+		deleteOpen = false;
+	}
+
+	const submitDeleteClient: SubmitFunction = () => {
+		deletingClient = true;
+		deleteClientError = '';
+
+		return async ({ result }) => {
+			if (result.type === 'redirect') {
+				// navigation takes over, so deletingClient stays true
+				await applyAction(result);
+				return;
+			}
+			if (result.type === 'success') {
+				deletingClient = false;
+				deleteOpen = false;
+			} else {
+				deletingClient = false;
+				deleteClientError = DELETE_CLIENT_FALLBACK_ERROR;
+			}
+		};
+	};
 </script>
 
 <div class="client-page">
@@ -122,15 +164,7 @@
 							</Button>
 						</form>
 					{/if}
-					<form
-						method="POST"
-						action="?/delete"
-						use:enhance={({ cancel }) => {
-							if (!confirm(`Permanently delete ${data.client.name}?`)) cancel();
-						}}
-					>
-						<Button type="submit" variant="secondary" size="sm">Delete client</Button>
-					</form>
+					<Button variant="secondary" size="sm" onclick={openDeleteDialog}>Delete client</Button>
 				</div>
 
 				<ClientProfileDetails
@@ -229,6 +263,18 @@
 		</div>
 	</div>
 </div>
+
+<ConfirmDialog
+	open={deleteOpen}
+	title="Delete client"
+	action="?/delete"
+	submit={submitDeleteClient}
+	busy={deletingClient}
+	error={deleteClientError}
+	onclose={closeDeleteDialog}
+>
+	Permanently delete <strong>{data.client.name}</strong>? This can't be undone.
+</ConfirmDialog>
 
 <style>
 	.client-page {

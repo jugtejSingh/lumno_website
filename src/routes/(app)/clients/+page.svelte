@@ -9,6 +9,9 @@
 	import ClientForm from '$lib/components/Clients/ClientForm.svelte';
 	import type { ClientFieldValues } from '$lib/types/clientFields';
 	import { formatCurrency } from '$lib/format';
+	import ConfirmDialog from '$lib/components/utils/ConfirmDialog.svelte';
+	import { applyAction } from '$app/forms';
+	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$lib/enhance';
 	import type { ActionData, PageData } from './$types';
 
@@ -63,6 +66,42 @@
 		addOpen = true;
 	}
 
+	const DELETE_CLIENT_FALLBACK_ERROR = "Couldn't delete this client. Please try again.";
+
+	let clientToDelete = $state<{ id: string; name: string } | null>(null);
+	let deletingClient = $state(false);
+	let deleteClientError = $state('');
+
+	function openDeleteDialog(client: { id: string; name: string }) {
+		deleteClientError = '';
+		clientToDelete = client;
+	}
+
+	function closeDeleteDialog() {
+		if (deletingClient) {
+			return;
+		}
+		deleteClientError = '';
+		clientToDelete = null;
+	}
+
+	const submitDeleteClient: SubmitFunction = () => {
+		deletingClient = true;
+		deleteClientError = '';
+
+		return async ({ result, update }) => {
+			if (result.type === 'success') {
+				await update();
+				deletingClient = false;
+				clientToDelete = null;
+			} else if (result.type === 'redirect') {
+				await applyAction(result);
+			} else {
+				deletingClient = false;
+				deleteClientError = DELETE_CLIENT_FALLBACK_ERROR;
+			}
+		};
+	};
 </script>
 
 <div class="clients">
@@ -119,16 +158,7 @@
 								</Button>
 							</form>
 						{/if}
-						<form
-							method="POST"
-							action="?/delete"
-							use:enhance={({ cancel }) => {
-								if (!confirm(`Permanently delete ${c.name}?`)) cancel();
-							}}
-						>
-							<input type="hidden" name="clientId" value={c.id} />
-							<Button type="submit" variant="secondary" size="sm">Delete</Button>
-						</form>
+						<Button variant="secondary" size="sm" onclick={() => openDeleteDialog(c)}>Delete</Button>
 					</div>
 				</div>
 			</Card>
@@ -175,6 +205,21 @@
 		<Button type="submit" variant="primary">Add & invite client</Button>
 	</form>
 </Dialog>
+
+{#if clientToDelete}
+	<ConfirmDialog
+		open={true}
+		title="Delete client"
+		action="?/delete"
+		submit={submitDeleteClient}
+		busy={deletingClient}
+		error={deleteClientError}
+		onclose={closeDeleteDialog}
+	>
+		<input type="hidden" name="clientId" value={clientToDelete.id} />
+		Permanently delete <strong>{clientToDelete.name}</strong>? This can't be undone.
+	</ConfirmDialog>
+{/if}
 
 <style>
 	.clients {

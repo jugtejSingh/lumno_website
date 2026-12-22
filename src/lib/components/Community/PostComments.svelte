@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import Avatar from '$lib/components/utils/Avatar.svelte';
 	import Button from '$lib/components/utils/Button.svelte';
+	import ConfirmDialog from '$lib/components/utils/ConfirmDialog.svelte';
 	import { formatPostTime } from '$lib/community';
 	import type { PostComment, PostCommentPage, PostCommentThread } from '$lib/types/community';
 
@@ -33,10 +34,13 @@
 	// Shown under this box only, so a failed comment never shows on other posts' boxes.
 	let errorMessage = $state('');
 
-	// One delete at a time is enough: the id being deleted, and the one failed delete's message
-	// (shown under that comment only).
-	let deletingCommentId = $state<number | null>(null);
-	let deleteError = $state<{ commentId: number; message: string } | null>(null);
+	// One delete at a time is enough. The comment being confirmed is kept here while the dialog is
+	// open; parentCommentId is set when it is a reply.
+	let commentToDelete = $state<{ comment: PostComment; parentCommentId: number | null } | null>(
+		null
+	);
+	let deletingComment = $state(false);
+	let deleteError = $state('');
 
 	// Only one reply box is open at a time, so one set of reply state is enough. It is reset
 	// whenever the box opens or moves to another comment.
@@ -284,43 +288,51 @@
 		}
 	}
 
-	// parentCommentId is set when the comment being deleted is a reply.
-	function deleteCommentWithoutReload(
-		commentId: number,
-		parentCommentId: number | null,
-		confirmMessage: string
-	): SubmitFunction {
-		return ({ cancel }) => {
-			if (!confirm(confirmMessage)) {
-				cancel();
+	function openDeleteDialog(comment: PostComment, parentCommentId: number | null) {
+		deleteError = '';
+		commentToDelete = { comment, parentCommentId };
+	}
+
+	function closeDeleteDialog() {
+		if (deletingComment) {
+			return;
+		}
+		deleteError = '';
+		commentToDelete = null;
+	}
+
+	const deleteCommentWithoutReload: SubmitFunction = () => {
+		// The form only exists while commentToDelete is set, so null means nothing to do.
+		if (commentToDelete === null) {
+			return;
+		}
+
+		// Captured now: commentToDelete is cleared on success, before the list is updated.
+		const commentId = commentToDelete.comment.id;
+		const parentCommentId = commentToDelete.parentCommentId;
+
+		deletingComment = true;
+		deleteError = '';
+
+		return async ({ result }) => {
+			deletingComment = false;
+
+			// No update() on success: it would reload the whole feed.
+			if (result.type === 'success') {
+				commentToDelete = null;
+				removeDeletedComment(commentId, parentCommentId);
 				return;
 			}
 
-			deletingCommentId = commentId;
-			deleteError = null;
+			if (result.type === 'redirect') {
+				await applyAction(result);
+				return;
+			}
 
-			return async ({ result }) => {
-				deletingCommentId = null;
-
-				// No update() on success: it would reload the whole feed.
-				if (result.type === 'success') {
-					removeDeletedComment(commentId, parentCommentId);
-					return;
-				}
-
-				if (result.type === 'redirect') {
-					await applyAction(result);
-					return;
-				}
-
-				// the comment stays in the list
-				deleteError = {
-					commentId,
-					message: readFailureMessage(result, DELETE_FALLBACK_ERROR_MESSAGE)
-				};
-			};
+			// the dialog stays open and the comment stays in the list
+			deleteError = readFailureMessage(result, DELETE_FALLBACK_ERROR_MESSAGE);
 		};
-	}
+	};
 </script>
 
 {#snippet commentRow(comment: PostComment, parentCommentId: number | null, avatarSize: number)}
@@ -375,28 +387,13 @@
 						class="link-button action-button"
 						onclick={() => openEditBox(comment)}>Edit</button
 					>
-					<form
-						class="delete-form"
-						method="POST"
-						action="/community?/deleteComment"
-						use:enhance={deleteCommentWithoutReload(
-							comment.id,
-							parentCommentId,
-							buildDeleteConfirmMessage(comment, parentCommentId)
-						)}
+					<button
+						type="button"
+						class="link-button delete-button"
+						onclick={() => openDeleteDialog(comment, parentCommentId)}>Delete</button
 					>
-						<input type="hidden" name="commentId" value={comment.id} />
-						<button
-							type="submit"
-							class="link-button delete-button"
-							disabled={deletingCommentId === comment.id}>Delete</button
-						>
-					</form>
 				{/if}
 			</div>
-			{#if deleteError?.commentId === comment.id}
-				<p class="error" role="alert">{deleteError.message}</p>
-			{/if}
 		</div>
 	</div>
 {/snippet}
@@ -503,6 +500,21 @@
 		<p class="status">No comments yet.</p>
 	{/if}
 </div>
+
+{#if commentToDelete}
+	<ConfirmDialog
+		open={true}
+		title="Delete comment"
+		action="/community?/deleteComment"
+		submit={deleteCommentWithoutReload}
+		busy={deletingComment}
+		error={deleteError}
+		onclose={closeDeleteDialog}
+	>
+		<input type="hidden" name="commentId" value={commentToDelete.comment.id} />
+		{buildDeleteConfirmMessage(commentToDelete.comment, commentToDelete.parentCommentId)}
+	</ConfirmDialog>
+{/if}
 
 <style>
 	.comments {
@@ -634,10 +646,6 @@
 		color: var(--text-primary);
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
-	}
-
-	.delete-form {
-		align-items: flex-start;
 	}
 
 	.status {

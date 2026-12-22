@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	type Variant = 'primary' | 'secondary' | 'pop';
+	type Variant = 'primary' | 'secondary' | 'pop' | 'danger';
 	type Size = 'sm' | 'md' | 'lg';
 	type ButtonType = 'button' | 'submit';
 
@@ -109,6 +109,16 @@
 
 	.btn-pop:hover {
 		background: var(--accent-pop-hover);
+		color: var(--text-on-accent);
+	}
+
+	.btn-danger {
+		background: var(--danger);
+		color: var(--text-on-accent);
+	}
+
+	.btn-danger:hover {
+		background: color-mix(in srgb, var(--danger) 85%, black);
 		color: var(--text-on-accent);
 	}
 </style>

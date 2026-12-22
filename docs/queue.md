@@ -1,32 +1,51 @@
 # Work queue
 
-Updated 2026-12-21.
+Updated 2026-12-22.
 
 ## In progress
 
-- [ ] Community groups — Flow 2 (`docs/community_groups_plan.md`):
-  - [x] Database: skipped (migration `0010_community_groups.sql` already exists)
-  - [x] Backend: approved
-  - [x] Frontend: committed (`affc404`)
-- [ ] Community groups — Flow 3, group feed (`docs/community_groups_plan.md`):
-  - [x] Database: skipped
-  - [x] Backend: committed (`9c7500b`)
-  - [x] Frontend: committed (`78ca7b0`)
-- [ ] Community groups — Flow 4a, edit group info (`docs/community_groups_plan.md`):
-  - [x] Database: nothing needed for 4a–4c (columns exist in `0010`)
-  - [x] Backend: committed (`037b448`)
-  - [ ] Frontend: written + reviewed (bug fixed, 3 nits logged), waiting for your review/commit
+- [ ] Delete post: shared `ConfirmDialog` + red `danger` Button variant (red only inside the
+      modal), PostCard uses it, error inside the modal (approved 2026-12-23): built + reviewed, waiting for your commit.
+      Review nits to decide on: `confirm-message` class is a hidden contract (fix in the group
+      flow: a `message` prop?); owner-row Delete no longer says "Deleting…" 
 
-- [ ] Community groups — Flow 4b, delete group (`docs/community_groups_plan.md`):
-  - [x] Database: nothing needed
-  - [ ] Backend: written + reviewed (2 nits logged), waiting for your review/commit
-  - [ ] Frontend
+- [ ] Group delete onto `ConfirmDialog` (red confirm button); `ConfirmDialog` wraps its
+      children in its own styled message box, so callers drop the `confirm-message` class
+      (option a, approved 2026-12-23): built + reviewed (no bugs; nit: `margin: 0` on the
+      `.confirm-message` div does nothing). You'll commit all pending changes together later.
+
+- [ ] Delete comment onto `ConfirmDialog`: one shared modal for the comment list, error in
+      the modal, title "Delete comment" (2026-12-23): built + reviewed (no bugs), waiting for your commit
+
+- [ ] Delete client (list + detail) onto `ConfirmDialog`, front-end only (approved
+      2026-12-23): built + reviewed (no bugs); also added `aria-busy={busy}` to ConfirmDialog's
+      form (the old `$lib/enhance` wrapper used to set it), waiting for your commit
 
 ## Up next
 
-- [ ] Community groups — Flows 4c, 5, 6 (`docs/community_groups_plan.md`, schema in `docs/community_groups_schema.md`)
+- [ ] Free trial 2 months → 1 month (referral bonuses unchanged): plan given 2026-12-23,
+      waiting for approval
+
+- [ ] Swap the browser `confirm()` for our own modal, one at a time (each needs a plan):
+  - [ ] Delete resource: `src/lib/components/Resources/ResourceList.svelte:43` (uses fetch, not
+        a form: decide then, e.g. an `onconfirm` prop)
+
+- [ ] Community directory: wire up the profile links. Clicking a name now only shows a
+      "Preview: … isn't wired up yet" toast, and which people get a link is faked
+      (`src/routes/(app)/community/directory/+page.svelte:53-64`). Needs a plan.
+
+- [ ] Community groups — Flows 5, 6 (`docs/community_groups_plan.md`). Flow 4c (cover image)
+      skipped for now
 
 ## Done
+
+- [x] Community groups — Flow 4b, delete group: backend (`940fb19`), frontend (`25f7e86`), own
+      modal instead of `confirm()` (built + reviewed, **not committed yet**: still uncommitted in git)
+
+- [x] Community groups — Flow 4a, edit group info: backend (`037b448`), frontend + save-bug fix
+      (`940fb19`). 3 review nits logged in the plan
+- [x] Community groups — Flow 3, group feed: backend (`9c7500b`), frontend (`78ca7b0`)
+- [x] Community groups — Flow 2, join & leave: frontend (`affc404`)
 
 - [x] Community groups — Flow 1: scrollable `GroupsCard` on `/community`, `/community/groups`
       directory (`Your groups` + `Explore groups`), `CreateGroupDialog` modal, and
