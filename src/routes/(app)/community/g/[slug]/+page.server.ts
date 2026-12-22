@@ -1,7 +1,8 @@
-import { error, fail } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 import {
 	findGroupBySlug,
+	deleteGroup,
 	joinGroup,
 	leaveGroup,
 	updateGroupInfo,
@@ -82,5 +83,18 @@ export const actions: Actions = {
 		}
 
 		return { updatedGroup: result.group };
+	},
+
+	deleteGroup: async (event) => {
+		const therapistId = event.locals.therapistId!;
+		const formData = await event.request.formData();
+		const rawGroupId = readTextField(formData, 'groupId');
+
+		const result = await deleteGroup(therapistId, rawGroupId);
+		if (!result.ok) {
+			return fail(result.status, { deleteGroupError: result.message });
+		}
+
+		redirect(303, '/community/groups');
 	}
 };

@@ -1,6 +1,6 @@
 # Work queue
 
-Updated 2026-12-19.
+Updated 2026-12-21.
 
 ## In progress
 
@@ -14,12 +14,17 @@ Updated 2026-12-19.
   - [x] Frontend: committed (`78ca7b0`)
 - [ ] Community groups — Flow 4a, edit group info (`docs/community_groups_plan.md`):
   - [x] Database: nothing needed for 4a–4c (columns exist in `0010`)
-  - [x] Backend: written + reviewed, waiting for your review/commit
+  - [x] Backend: committed (`037b448`)
+  - [ ] Frontend: written + reviewed (bug fixed, 3 nits logged), waiting for your review/commit
+
+- [ ] Community groups — Flow 4b, delete group (`docs/community_groups_plan.md`):
+  - [x] Database: nothing needed
+  - [ ] Backend: written + reviewed (2 nits logged), waiting for your review/commit
   - [ ] Frontend
 
 ## Up next
 
-- [ ] Community groups — Flows 4b, 4c, 5, 6 (`docs/community_groups_plan.md`, schema in `docs/community_groups_schema.md`)
+- [ ] Community groups — Flows 4c, 5, 6 (`docs/community_groups_plan.md`, schema in `docs/community_groups_schema.md`)
 
 ## Done
 

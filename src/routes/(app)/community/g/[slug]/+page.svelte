@@ -8,6 +8,7 @@
 	import GroupIcon from '$lib/components/Community/GroupIcon.svelte';
 	import PostComposer from '$lib/components/Community/PostComposer.svelte';
 	import PostCard from '$lib/components/Community/PostCard.svelte';
+	import EditGroupDialog from '$lib/components/Community/EditGroupDialog.svelte';
 	import { formatMemberCount } from '$lib/community';
 	import { untrack } from 'svelte';
 	import type { FeedPost, GroupMembershipStatus, GroupRole } from '$lib/types/community';
@@ -63,6 +64,12 @@
 		}
 		return data.group;
 	});
+
+	let editOpen = $state(false);
+
+	const canEdit = $derived(
+		group.myStatus === 'active' && (group.myRole === 'founder' || group.myRole === 'admin')
+	);
 
 	const roleLabel = $derived.by(() => {
 		if (group.myStatus !== 'active') return null;
@@ -134,6 +141,11 @@
 						{#if group.myStatus === 'banned'}
 							<Tag color="coral">Banned</Tag>
 						{:else if group.myStatus === 'active'}
+							{#if canEdit}
+								<Button variant="secondary" size="sm" onclick={() => (editOpen = true)}>
+									Edit group
+								</Button>
+							{/if}
 							{#if group.myRole !== 'founder'}
 								<form
 									method="POST"
@@ -185,6 +197,8 @@
 			</div>
 		{/if}
 	</Card>
+
+	<EditGroupDialog open={editOpen} onclose={() => (editOpen = false)} {group} />
 
 	{#if group.myStatus === 'active'}
 		<PostComposer name={data.user.name} groupId={group.id} />
@@ -285,6 +299,8 @@
 
 	.membership-action {
 		flex-shrink: 0;
+		display: flex;
+		gap: 8px;
 	}
 
 	.description {

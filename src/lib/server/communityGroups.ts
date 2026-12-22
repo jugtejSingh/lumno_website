@@ -713,6 +713,47 @@ export async function updateGroupInfo(
 	});
 }
 
+export type DeleteGroupResult =
+	| { ok: true }
+	| { ok: false; status: 400 | 403 | 404; message: string };
+
+function refuseDeleteGroup(status: 400 | 403 | 404, message: string): DeleteGroupResult {
+	return { ok: false, status, message };
+}
+
+// Soft-deletes a group: only sets deletedAt, so memberships, posts and media stay in place.
+// Existing queries already hide groups that have deletedAt set.
+export async function deleteGroup(
+	therapistId: string,
+	rawGroupId: string
+): Promise<DeleteGroupResult> {
+	const groupId = parsePostId(rawGroupId);
+	if (groupId === null) {
+		return refuseDeleteGroup(400, 'Invalid group id');
+	}
+
+	return db.transaction(async (tx) => {
+		if (!(await findVisibleGroupInTx(tx, groupId))) {
+			return refuseDeleteGroup(404, 'Group not found');
+		}
+
+		const membership = await findMembershipInTx(tx, groupId, therapistId);
+		const isActive = membership?.status === 'active';
+		const isFounder = membership?.role === 'founder';
+		if (!isActive || !isFounder) {
+			return refuseDeleteGroup(403, "Only the group's founder can delete it");
+		}
+
+		const now = new Date();
+		await tx
+			.update(communityGroup)
+			.set({ deletedAt: now, updatedAt: now })
+			.where(eq(communityGroup.id, groupId));
+
+		return { ok: true };
+	});
+}
+
 export type GroupForPostingResult =
 	| { ok: true; group: { id: number; slug: string; name: string } }
 	| { ok: false; status: 400 | 403; message: string };

@@ -145,6 +145,87 @@ Already works on any page, no change needed: like, comment, edit and delete form
 - **Tests for later:** a non-admin gets 403, a deleted group gets 404, invalid fields get 400, and
   the slug doesn't change after a rename.
 
+#### Flow 4a — Frontend: plan
+
+- **Goal:** the founder and active admins see an **Edit group** button in the group page header.
+  It opens a modal pre-filled with the current name, description, rules and tags, and saving
+  calls the `updateGroup` action from the 4a backend.
+- **Questions for you:**
+  1. Is a separate `EditGroupDialog` OK? It copies about 60 lines of form markup from
+     `CreateGroupDialog` (see the options below).
+  2. Should the button sit in the header's top-right, next to "Leave group"? Admins would see
+     both buttons and the founder only Edit.
+  3. After saving, should it show a `Group updated` toast and close the modal?
+- **Options (component):**
+  - (a) **New `EditGroupDialog.svelte`** (recommended). Flow 1's code stays untouched, but the
+    four fields are written twice.
+  - (b) Turn `CreateGroupDialog` into a dialog for both creating and editing, with props for the
+    action, the starting values and the button labels. There's no duplicate markup, but it
+    changes reviewed Flow 1 code and adds `mode` branches.
+- **Options (refreshing the page after a save):**
+  - (a) **Let `enhance` do what it does by default** (recommended). On success it re-runs the
+    page load, so `data.group` refreshes and the header shows the new values. No code to write.
+    The posts list is a one-time copy, so it doesn't change.
+  - (b) Copy `updatedGroup` into a local override, the same way `membershipOverride` works. It
+    skips one reload but adds more state to keep in step.
+- **Files:**
+  - `src/lib/components/Community/EditGroupDialog.svelte` (new). Props: `open`, `onclose`,
+    `group` (`id`, `name`, `description`, `rules`, `tags`).
+    - When it opens, it resets the fields to the group's saved values, so a cancelled edit
+      doesn't stick. Tags are joined with `", "`.
+    - Posts to `?/updateGroup` with a hidden `groupId`. It shows `updateGroupError` (or a
+      fallback message) inline, the same way the create dialog does.
+    - On success it calls `enhance`'s own `update()`, which re-runs the load. Then it shows the
+      toast and closes.
+  - `src/routes/(app)/community/g/[slug]/+page.svelte`: an `editOpen` state, an **Edit group**
+    button (`variant="secondary" size="sm"`) shown when
+    `myStatus === 'active' && (myRole === 'founder' || myRole === 'admin')`, and the dialog.
+- **Decisions / risks:** no unsaved-changes warning when closing the modal. Rules keep their
+  line breaks only if the page already shows them that way; this flow doesn't change how they
+  display.
+- **Tests for later:** only the founder and admins see the Edit button; the modal opens
+  pre-filled; the header shows the new name after saving.
+
+#### Flow 4b — Delete group: plan (backend)
+
+- **Goal:** only the founder can delete their group. Deleting sets `deletedAt`, which hides the
+  group page, the group in every list, and its posts.
+- **Already handled, nothing to change:** every group and post query already skips groups with
+  `deletedAt` set: `findGroupBySlug` → 404, the directory, `GroupsCard`, `postGroupIsVisible`,
+  edit post, posting into a group, and media access.
+- **Questions for you:**
+  1. Should it be a soft delete only, with membership rows, posts and S3 media all kept? It
+     can't be undone from the app, but the data stays in the database.
+  2. After a delete, should the founder be sent to `/community/groups` with a
+     `Group deleted` toast?
+  3. In the frontend stage, which confirm step: a plain "Delete this group?" modal, or making
+     the founder type the group's name?
+- **Options:**
+  - (a) **Soft delete: set `deletedAt`** (recommended). One update, the existing filters
+    already hide everything, and nothing is lost.
+  - (b) Hard delete with cascades and S3 cleanup. That's more code, it's permanent, and it
+    loses posts.
+- **Your answers (approved 2026-12-21):** soft delete; redirect to `/community/groups` with a
+  toast; a plain confirm modal.
+- **Database:** skipped. `deleted_at` already exists.
+- **Files:**
+  - `src/lib/server/communityGroups.ts`: a new `deleteGroup(therapistId, rawGroupId)`.
+    - It parses the id (400 if it's bad).
+    - In one transaction: `findVisibleGroupInTx` (404 if the group isn't found or is already
+      deleted), then `findMembershipInTx`. The viewer must be `active` with role `founder`,
+      else 403 "Only the group's founder can delete it".
+    - It sets `deletedAt` and `updatedAt` to now and returns `{ ok: true }`.
+  - `src/routes/(app)/community/g/[slug]/+page.server.ts`: a new `deleteGroup` action. It reads
+    `groupId`, returns `fail(status, { deleteGroupError })` on failure, and on success calls
+    `redirect(303, '/community/groups')`, the same way `createGroup` redirects.
+- **Decisions / risks:** no rate limit. The deleted group's slug stays taken, so a new group
+  with the same name gets a different slug (`pickAvailableSlug` already handles that).
+- **For Flow 6:** the founder handover there must skip deleted groups.
+- **Frontend (next stage, outline only):** a **Delete group** button that only the founder
+  sees, a confirm modal, and the toast plus redirect.
+- **Tests for later:** an admin or member gets 403; a group that's already deleted gets 404; a
+  deleted group's page gives 404 and its posts disappear from the main feed.
+
 ### Flow 5 — Member list, roles, bans & founder handover
 
 - **Features:**
@@ -197,3 +278,19 @@ Nothing serious. Auth is right (visible group → 404, `active` founder/admin on
 - **nit** `src/routes/(app)/community/g/[slug]/+page.server.ts:69` — a missing `rules` or `tags` field reads as `''`, so it clears them (full replace, not partial). Fine while the modal always sends every field. Now.
 - **nit** `src/lib/server/communityGroups.ts:673` — length checks use JS `.length` (UTF-16 units) but the DB check uses `char_length` (code points): a name like `😀a` passes the 3-char minimum in JS, then fails the DB check → 500 instead of 400. Already true for create; very rare. Now.
 - **nit** `src/lib/server/communityGroups.ts:693` — race: a founder deleting the group (Flow 4b) at the same moment as an admin's edit can still save the edit onto the just-deleted group. Harmless (group stays hidden). Later: Flow 4b, ignore.
+
+### Flow 4a — Frontend
+
+One real bug in the success path; the rest is minor. `canEdit` and the button match the plan, failure/error paths keep the typed values, and the header refreshes after a save (`group` is re-derived from the new `data.group`, with or without `membershipOverride`).
+
+- **bug** `src/lib/components/Community/EditGroupDialog.svelte:59,76` — `update()` resets the `<form>` *before* it awaits `invalidateAll()`, and Svelte 5 `bind:value` follows the reset, so all four fields go blank while the load re-runs. `submitting` is already `false`, so Save is clickable again with empty fields (it gives a 400). Fix: `await update({ reset: false })`, and set `submitting = false` only after it. Now. **Fixed 2026-12-21.**
+- **nit** `src/lib/components/Community/EditGroupDialog.svelte:42-46` — the `$effect` also tracks `group.*` (read inside `fillFieldsFromGroup`), so any reload of the page data while the modal is open would overwrite what the user typed. Today that only happens right after a save, when the modal is closing anyway. Wrap the call in `untrack(...)` so it only depends on `open`. Now.
+- **nit** `src/lib/components/Community/EditGroupDialog.svelte:76-78` — a `redirect` result (e.g. an expired session) falls through to `update()`, which navigates away, and then still shows "Group updated". Handle it like the create dialog does (`applyAction` + return). Now.
+- **nit** `src/lib/components/utils/Dialog.svelte:31` — the shared dialog doesn't move focus inside on open, has no Escape key, and isn't linked to its title (`aria-labelledby`). Existed before this flow and affects every dialog; log only.
+
+### Flow 4b — Backend
+
+Nothing serious. Auth matches the plan (bad id → 400, deleted/hidden group → 404, only an `active` `founder` → 403, all in one transaction); the action redirects like `createGroup`; type-check clean apart from the 2 known test calls. The "hidden everywhere" claim holds: group page (`findGroupBySlug` → `canViewGroupContent`, and `listGroupPosts` only runs after it), directory and `GroupsCard` (`communityGroups.ts:242,285`), main feed (`communityPosts.ts:143`), likes, like list, comment list and add comment (`findVisiblePost`), media route (`media/[mediaId]/+server.ts:32`), edit post (`communityPosts.ts:361`), posting (`communityGroups.ts:795`), join/leave/update (`findVisibleGroupInTx`). No post permalink page, reports or notifications code reads groups yet.
+
+- **nit** `src/lib/server/communityComments.ts:327` — `editComment` has no post or group check, so a crafted request can still edit your own comment on a deleted group's post. Nothing is shown to anyone (the comments can't be listed), and it was already true for hidden posts. Ignore. Now.
+- **nit** `src/lib/server/communityGroups.ts:736` — a founder can't delete a group a moderator has hidden (404). Probably fine. Now (no change needed).
