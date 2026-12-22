@@ -71,6 +71,9 @@
 		group.myStatus === 'active' && (group.myRole === 'founder' || group.myRole === 'admin')
 	);
 
+	const canDelete = $derived(group.myStatus === 'active' && group.myRole === 'founder');
+	let deleting = $state(false);
+
 	const roleLabel = $derived.by(() => {
 		if (group.myStatus !== 'active') return null;
 		if (group.myRole === 'founder') return 'Founder';
@@ -113,6 +116,36 @@
 			};
 		};
 	}
+
+	const submitDeleteGroup: SubmitFunction = ({ cancel }) => {
+		const confirmed = confirm("Delete this group? This can't be undone.");
+		if (!confirmed) {
+			cancel();
+			return;
+		}
+
+		deleting = true;
+
+		return async ({ result }) => {
+			if (result.type === 'redirect') {
+				// Toast first: the Toaster lives in the root layout, so it survives the navigation.
+				toast.success('Group deleted');
+				await applyAction(result);
+				return;
+			}
+
+			deleting = false;
+
+			let message = "Couldn't delete this group. Please try again.";
+			if (result.type === 'failure') {
+				const serverMessage = result.data?.deleteGroupError;
+				if (typeof serverMessage === 'string' && serverMessage !== '') {
+					message = serverMessage;
+				}
+			}
+			toast.error(message);
+		};
+	};
 </script>
 
 <div class="page">
@@ -145,6 +178,14 @@
 								<Button variant="secondary" size="sm" onclick={() => (editOpen = true)}>
 									Edit group
 								</Button>
+							{/if}
+							{#if canDelete}
+								<form method="POST" action="?/deleteGroup" use:enhance={submitDeleteGroup}>
+									<input type="hidden" name="groupId" value={group.id} />
+									<Button type="submit" variant="secondary" size="sm" disabled={deleting}>
+										{deleting ? 'Deleting…' : 'Delete group'}
+									</Button>
+								</form>
 							{/if}
 							{#if group.myRole !== 'founder'}
 								<form
