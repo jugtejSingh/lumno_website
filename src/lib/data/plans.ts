@@ -23,6 +23,9 @@ export const PLANS: Plan[] = [
 			'Calendar with Google Meet links',
 			'Automated email reminders for sessions & payments',
 			'Notes sent to clients automatically',
+			'Custom intake forms — share one link, turn replies into clients',
+			'Public profile page clients can find and book from',
+			'Client portal — clients book, pay and see what you share',
 			'Payment collection & invoicing (0% commission)',
 			'Practitioner community — refer clients to colleagues',
 			'No AI features'
@@ -31,7 +34,7 @@ export const PLANS: Plan[] = [
 	{
 		tier: 1,
 		name: 'Basic',
-		price: '₹899',
+		price: '₹599',
 		period: '/month',
 		blurb: 'For a growing solo practice.',
 		features: [
@@ -40,6 +43,9 @@ export const PLANS: Plan[] = [
 			'Calendar with Google Meet links',
 			'Automated email reminders for sessions & payments',
 			'Notes sent to clients automatically',
+			'Custom intake forms — share one link, turn replies into clients',
+			'Public profile page clients can find and book from',
+			'Client portal — clients book, pay and see what you share',
 			'Payment collection & invoicing (0% commission)',
 			'Practitioner community — refer clients to colleagues',
 			'AI: fix note wording, one-line summaries',
@@ -50,7 +56,7 @@ export const PLANS: Plan[] = [
 	{
 		tier: 2,
 		name: 'Pro',
-		price: '₹1499',
+		price: '₹999',
 		period: '/month',
 		blurb: 'For a full practice, with no caseload ceiling.',
 		features: [
@@ -59,6 +65,9 @@ export const PLANS: Plan[] = [
 			'Calendar with Google Meet links',
 			'Automated email reminders for sessions & payments',
 			'Notes sent to clients automatically',
+			'Custom intake forms — share one link, turn replies into clients',
+			'Public profile page clients can find and book from',
+			'Client portal — clients book, pay and see what you share',
 			'Payment collection & invoicing (0% commission)',
 			'Practitioner community — refer clients to colleagues',
 			'AI: fix note wording, one-line summaries',
