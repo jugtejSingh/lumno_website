@@ -4,6 +4,9 @@ Updated 2026-12-22.
 
 ## In progress
 
+- [x] Debug: verification email not sent on register. Temporary `debug.signup` logs added,
+      then removed (2026-12-23); you've identified the cause. Fix still to be planned.
+
 - [ ] Delete post: shared `ConfirmDialog` + red `danger` Button variant (red only inside the
       modal), PostCard uses it, error inside the modal (approved 2026-12-23): built + reviewed, waiting for your commit.
       Review nits to decide on: `confirm-message` class is a hidden contract (fix in the group

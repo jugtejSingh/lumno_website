@@ -93,7 +93,7 @@
 	}
 
 	// Shown under "Lumno" in the Razorpay popup. trialDays comes from /subscribe
-	// (60 = trial, 90 = trial + referral month, 0 = charged now).
+	// (30 = trial, 60 = trial + referral month, 0 = charged now).
 	function checkoutDescription(tier: number, trialDays: number): string {
 		let price = '';
 		for (const plan of PLANS) {
@@ -103,7 +103,13 @@
 		}
 		if (trialDays > 0) {
 			const months = Math.round(trialDays / 30);
-			return `First ${months} months free, then ${price}. ₹5 is charged to verify your payment method and refunded.`;
+			let freePeriod = '';
+			if (months === 1) {
+				freePeriod = 'First month free';
+			} else {
+				freePeriod = `First ${months} months free`;
+			}
+			return `${freePeriod}, then ${price}. ₹5 is charged to verify your payment method and refunded.`;
 		}
 		return price;
 	}
@@ -235,10 +241,10 @@
 <Dialog open={pendingTier !== null} title="Refer a colleague?" onclose={() => (pendingTier = null)}>
 	<div class="referral-modal">
 		<p class="referral-copy">
-			If a colleague referred you, enter their email below and you'll both get an extra free month.
-			You get 3 months free instead of 2, and they get a free month once your first payment goes
-			through. This only works if it's your first-ever subscription, and your colleague must
-			already be on a paid plan.
+			Everyone gets a 1-month free trial. Enter the email of a colleague who referred you and you
+			get a 2nd free month. Later, when someone uses your referral, you get a 3rd. They stack. This
+			only works on your first-ever subscription, and your colleague must already be on a paid
+			plan.
 		</p>
 		<label for="referrer-email">Referred by (email)</label>
 		<input

@@ -19,9 +19,9 @@ import { logError, logInfo } from '$lib/server/log';
 // Deferred-start free month for a referral (see docs/referall.md).
 const REFERRAL_FREE_MONTH_SECONDS = 30 * 24 * 60 * 60;
 
-// 2-month free trial for every first-time subscriber (see docs/free_trial.md).
-// Stacks with the referral month: a referred therapist waits 90 days.
-const TRIAL_SECONDS = 60 * 24 * 60 * 60;
+// 1-month free trial for every first-time subscriber.
+// Stacks with the referral month: a referred therapist waits 60 days.
+const TRIAL_SECONDS = 30 * 24 * 60 * 60;
 
 // A pending sub id is reused only while comfortably inside Razorpay's 30-minute
 // expire_by window (subscriptions.create) — otherwise it's treated as expired

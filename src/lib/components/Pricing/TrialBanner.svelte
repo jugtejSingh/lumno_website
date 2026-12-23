@@ -1,11 +1,11 @@
 <section class="trial" aria-labelledby="trial-heading">
 	<div class="trial-main">
-		<h2 id="trial-heading" class="trial-heading">First 2 months free</h2>
+		<h2 id="trial-heading" class="trial-heading">1 month free trial</h2>
 		<p class="trial-sub">
 			On Basic or Pro, for first-time subscribers. ₹5 card check, refunded. Cancel anytime.
 		</p>
 	</div>
-	<div class="trial-chip">+1 month with a referral</div>
+	<div class="trial-chip">Up to 3 months free with referrals</div>
 </section>
 
 <style>
