@@ -867,7 +867,7 @@
 					<div class="referral-credit-note">
 						Refer a colleague for a free month: share your email ({data.user.email}) and have them
 						enter it as "Referred by" when they buy their first-ever plan. You'll get a free month
-						once their first payment goes through, and they get their first month free. One referral
+						once their first payment goes through, and they get 2 months free (the 1-month trial plus 1 for using your referral). One referral
 						per account, lifetime.
 					</div>
 				{/if}

@@ -23,8 +23,11 @@ Updated 2026-12-22.
 
 ## Up next
 
-- [ ] Free trial 2 months → 1 month (referral bonuses unchanged): plan given 2026-12-23,
-      waiting for approval
+- [ ] Free trial 2 months → 1 month (referral bonuses unchanged; copy says 1 + 1 for using a
+      referral + 1 for giving one, they stack): approved 2026-12-23: built + reviewed (no bugs), waiting for your commit.
+      Review items to decide on: referral popup "you get a 3rd" doesn't say it comes once their
+      first payment goes through; settings line 870 too long (Prettier); stale comments
+      `billing.schema.ts:94` ("max 2 free months") and webhook :44 (points to missing docs/free_trial.md)
 
 - [ ] Swap the browser `confirm()` for our own modal, one at a time (each needs a plan):
   - [ ] Delete resource: `src/lib/components/Resources/ResourceList.svelte:43` (uses fetch, not
