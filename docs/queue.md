@@ -4,6 +4,22 @@ Updated 2026-12-22.
 
 ## In progress
 
+- [ ] Login banners ("check your email" etc.) come back on refresh: read `checkEmail` /
+      `emailFailed` / `therapistReady` in `afterNavigate`, then strip them with `replaceState`
+      (option A, approved 2026-12-23): built + reviewed. Review found:
+      BUG: on a fresh page load (e.g. become-therapist → `/login?therapistReady=1`) afterNavigate
+      runs before the router has started, so `replaceState` throws in dev (unguarded in prod).
+      RISK: flags start `false`, so the server HTML has no banner (flash; no banner without JS).
+      Proposed fix: seed the `$state` from `page.url` + defer the strip (`queueMicrotask`).
+      Nit: `bannerFlagNames` loop could be a single `if`. Waiting for you to pick
+
+- [ ] Register with an email that already has an account says "check your email to verify"
+      instead of "you already have an account" (2026-12-23): approved option A (check
+      `findTherapistIdByEmail` before sign-up, show "already exists"; client emails keep the
+      hidden upgrade path): built + reviewed (no bugs), waiting for your commit.
+      Review nits to decide on: helper lives in `billingReferrals.ts` (odd home);
+      unverified-sign-in resend is throttled to 12h (was already the case)
+
 - [x] Debug: verification email not sent on register. Temporary `debug.signup` logs added,
       then removed (2026-12-23); you've identified the cause. Fix still to be planned.
 

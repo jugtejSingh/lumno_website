@@ -8,6 +8,7 @@
 	import LoginForm from '$lib/components/Login/LoginForm.svelte';
 	import WhoAreYou from '$lib/components/Login/WhoAreYou.svelte';
 	import { page } from '$app/state';
+	import { afterNavigate, replaceState } from '$app/navigation';
 	import { enhance } from '$lib/enhance';
 	import type { ActionData, PageData } from './$types';
 
@@ -65,10 +66,39 @@
 		return 'Set up your practice in about two minutes';
 	});
 
-	const checkEmail = $derived(page.url.searchParams.get('checkEmail') === '1');
-	const therapistReady = $derived(page.url.searchParams.get('therapistReady') === '1');
-	const emailFailed = $derived(page.url.searchParams.get('emailFailed') === '1');
+	let checkEmail = $state(false);
+	let therapistReady = $state(false);
+	let emailFailed = $state(false);
 	const accountRemoved = $derived(page.url.searchParams.get('error') === 'account_removed');
+
+	const bannerFlagNames = ['checkEmail', 'therapistReady', 'emailFailed'];
+
+	// Show the banner once, then strip the flags from the URL so a refresh doesn't re-show it.
+	function readAndClearBannerFlags() {
+		const params = page.url.searchParams;
+		checkEmail = params.get('checkEmail') === '1';
+		therapistReady = params.get('therapistReady') === '1';
+		emailFailed = params.get('emailFailed') === '1';
+
+		let anyFlagPresent = false;
+		for (const flagName of bannerFlagNames) {
+			if (params.has(flagName)) {
+				anyFlagPresent = true;
+			}
+		}
+		if (!anyFlagPresent) {
+			return;
+		}
+
+		const cleanUrl = new URL(page.url);
+		for (const flagName of bannerFlagNames) {
+			cleanUrl.searchParams.delete(flagName);
+		}
+		replaceState(cleanUrl, page.state);
+	}
+
+	// afterNavigate (not onMount): the sign-up action redirects /login to /login?checkEmail=1 on the same mounted page.
+	afterNavigate(readAndClearBannerFlags);
 </script>
 
 <svelte:head>

@@ -6,6 +6,7 @@ import { requestTherapistUpgrade } from '$lib/server/therapistUpgrade';
 import { createTherapistProfile } from '$lib/server/therapistProfile';
 import { describeAuthError } from '$lib/server/authErrors';
 import { logError } from '$lib/server/log';
+import { findTherapistIdByEmail } from '$lib/server/billingReferrals';
 
 export const load: PageServerLoad = loadLoginPage;
 
@@ -29,6 +30,12 @@ export const actions: Actions = {
 		}
 		if (!name.includes(' ')) {
 			return fail(400, { message: 'Please enter your first and last name.' });
+		}
+
+		// Practitioner accounts being discoverable is fine; client emails still go through the hidden upgrade path below so client accounts aren't revealed.
+		const existingTherapistId = await findTherapistIdByEmail(email);
+		if (existingTherapistId) {
+			return fail(409, { message: 'An account with this email already exists. Log in instead.' });
 		}
 
 		let userId: string;
