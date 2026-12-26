@@ -69,9 +69,10 @@
 	let checkEmail = $state(false);
 	let therapistReady = $state(false);
 	let emailFailed = $state(false);
+	let passwordReset = $state(false);
 	const accountRemoved = $derived(page.url.searchParams.get('error') === 'account_removed');
 
-	const bannerFlagNames = ['checkEmail', 'therapistReady', 'emailFailed'];
+	const bannerFlagNames = ['checkEmail', 'therapistReady', 'emailFailed', 'passwordReset'];
 
 	// Show the banner once, then strip the flags from the URL so a refresh doesn't re-show it.
 	function readAndClearBannerFlags() {
@@ -79,6 +80,7 @@
 		checkEmail = params.get('checkEmail') === '1';
 		therapistReady = params.get('therapistReady') === '1';
 		emailFailed = params.get('emailFailed') === '1';
+		passwordReset = params.get('passwordReset') === '1';
 
 		let anyFlagPresent = false;
 		for (const flagName of bannerFlagNames) {
@@ -126,6 +128,9 @@
 		{/if}
 		{#if therapistReady}
 			<Banner>Your practitioner profile is ready. Log in to get started.</Banner>
+		{/if}
+		{#if passwordReset}
+			<Banner>Password updated. Log in with your new password.</Banner>
 		{/if}
 	{/snippet}
 

@@ -11,6 +11,7 @@
 	const accountRemoved = $derived(page.url.searchParams.get('error') === 'account_removed');
 	// set by /login/who-are-you when someone answers "My practitioner invited me"
 	const cameFromInvitedAnswer = $derived(page.url.searchParams.get('invited') === '1');
+	const passwordReset = $derived(page.url.searchParams.get('passwordReset') === '1');
 </script>
 
 <svelte:head>
@@ -19,6 +20,9 @@
 
 <LoginLayout title="Welcome back" subtitle="Log in to view your sessions, payments, and notes" short>
 	{#snippet banners()}
+		{#if passwordReset}
+			<Banner>Password updated. Log in with your new password.</Banner>
+		{/if}
 		{#if cameFromInvitedAnswer}
 			<Banner>
 				Open the invite email from your practitioner and tap the button in it to finish joining.
@@ -37,7 +41,11 @@
 
 	<GoogleSignIn />
 
-	<LoginForm message={form?.message} emailPlaceholder="you@example.com">
+	<LoginForm
+		message={form?.message}
+		emailPlaceholder="you@example.com"
+		forgotPasswordHref="/login/forgot-password?from=client"
+	>
 		{#snippet footer()}
 			If your account doesn't exist, ask your practitioner to send you an invite.
 			<div class="other-role">Practitioner? <a href="/login">Log in here</a></div>

@@ -9,11 +9,13 @@
 	let {
 		message,
 		emailPlaceholder,
-		footer
+		footer,
+		forgotPasswordHref = '/login/forgot-password'
 	}: {
 		message?: string;
 		emailPlaceholder: string;
 		footer: Snippet;
+		forgotPasswordHref?: string;
 	} = $props();
 </script>
 
@@ -24,7 +26,7 @@
 		{#if message}
 			<div class="form-error">{message}</div>
 		{/if}
-		<div class="forgot"><a href="/login">Forgot password?</a></div>
+		<div class="forgot"><a href={forgotPasswordHref}>Forgot password?</a></div>
 		<Button type="submit" variant="primary">Log in</Button>
 	</div>
 	<div class="switch-line">

@@ -14,6 +14,7 @@ const SAFE_MESSAGES: Record<string, string> = {
 	EMAIL_NOT_VERIFIED: 'Please verify your email first — we just sent you a new verification link.',
 	PASSWORD_TOO_SHORT: 'Password must be at least 8 characters.',
 	PASSWORD_TOO_LONG: 'Password is too long.',
+	INVALID_TOKEN: 'This link has expired. Request a new one.',
 	// better-auth refuses to reveal a taken email on signup by default; if it ever
 	// does surface, keep the same neutral line the login form uses.
 	USER_ALREADY_EXISTS: GENERIC_SIGN_IN_MESSAGE,

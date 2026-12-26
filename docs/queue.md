@@ -4,9 +4,11 @@ Updated 2026-12-26.
 
 ## In progress
 
-- Fix bugs in `docs/bugs.md`, one by one from the top. Now: #3 (refunds and "Mark refunded" give a 404 on the client page): refund actions moved to shared `refundActions.ts` and used on both pages; reviewed, waiting for your test/commit
+- Fix bugs in `docs/bugs.md`, one by one from the top. Now: #4 (no "Forgot password" flow). Flow 1 backend: done and reviewed (findings 1–3 to decide after frontend). Flow 2 (set new password) backend: done and reviewed (findings in chat, decide after frontend). Frontend stage for flows 1+2: done and reviewed. All flows built; waiting for you to test, commit and pick review findings (full list in chat). Decided: role-aware landing, revoke other sessions on reset, mark email verified on reset, confirm-password field, after reset go to login with "Password updated", 1h link
 
 ## Up next
+
+- Bug #5 (can't set a password in Settings): talk about it after bug #4
 
 - Bug #3 review nits (you decide): on the client page a failed "Mark refunded" shows its error in the top banner, not next to the row; a successful one also reloads the whole client page (extra round trip)
 - Bug #2 review items (you decide): (1) the disconnect event now re-runs on every repeat, so a Razorpay retry that arrives after the therapist has reconnected would mark them disconnected again (fix: skip if the signature is already in `razorpay_event`); (2) stale comment at `webhooks/razorpay/+server.ts:83` and the `recordWebhookEvent` docstring in `billing.ts:270-272`
@@ -14,6 +16,7 @@ Updated 2026-12-26.
 
 ## Done
 
+- Bug #3 fixed: refund actions moved to shared `refundActions.ts` and used on both the payments page and the client page
 - Bug #2 fixed: Razorpay webhook now does the work before recording the event, so failed runs get retried; client-booking sync also reruns on repeats
 - Bug #1 fixed: portal Cancel opens a modal with the current fee (`?/cancelFee` → cancel-fee API); red button text made white for readability
 

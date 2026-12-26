@@ -29,7 +29,26 @@ export const auth = betterAuth({
 	},
 	emailAndPassword: {
 		enabled: true,
-		requireEmailVerification: true
+		requireEmailVerification: true,
+		sendResetPassword: async ({ user: authUser, url }) => {
+			await sendEmail(
+				authUser.email,
+				'Reset your password',
+				wrapEmail({
+					heading: 'Reset your password',
+					bodyHtml: `<p>Click the button below to choose a new password for your Lumno account. The link expires in 1 hour. If you didn't ask for this, you can ignore this email.</p>`,
+					cta: { text: 'Reset password', url }
+				}),
+				{ text: `Reset your Lumno password (link expires in 1 hour):\n${url}` }
+			);
+		},
+		// signs the user out on other devices
+		revokeSessionsOnPasswordReset: true,
+		onPasswordReset: async ({ user: resetUser }) => {
+			// clicking the emailed link proves inbox ownership; otherwise an unverified
+			// therapist stays locked out by requireEmailVerification
+			await db.update(user).set({ emailVerified: true }).where(eq(user.id, resetUser.id));
+		}
 	},
 	emailVerification: {
 		// clients are force-verified via linkClientToUser right after their invite
