@@ -87,19 +87,18 @@ export const POST: RequestHandler = async ({ request }) => {
 		// order_id absent → a subscription/standalone payment, not a portal
 		// invoice; handleSessionInvoicePaid would no-op anyway, so skip early.
 		if (pay?.order_id) {
-			const fresh = await recordWebhookEvent({
+			// Work runs before the event is recorded so a failed run is retried by Razorpay instead of deduped.
+			await handleSessionInvoicePaid({
+				orderId: pay.order_id,
+				razorpayPaymentId: pay.id,
+				amountMinor: pay.amount
+			});
+			await recordWebhookEvent({
 				signature,
 				event: payload.event,
 				razorpayPaymentId: pay.id,
 				amount: pay.amount
 			});
-			if (fresh) {
-				await handleSessionInvoicePaid({
-					orderId: pay.order_id,
-					razorpayPaymentId: pay.id,
-					amountMinor: pay.amount
-				});
-			}
 			return new Response(null, { status: 200 });
 		}
 	}
@@ -107,10 +106,8 @@ export const POST: RequestHandler = async ({ request }) => {
 	if (payload.event === 'account.app.authorization_revoked') {
 		const accountId = payload.account_id;
 		if (accountId) {
-			const fresh = await recordWebhookEvent({ signature, event: payload.event });
-			if (fresh) {
-				await revokeConnectionByAccountId(accountId);
-			}
+			await revokeConnectionByAccountId(accountId);
+			await recordWebhookEvent({ signature, event: payload.event });
 		}
 		return new Response(null, { status: 200 });
 	}
@@ -165,8 +162,10 @@ export const POST: RequestHandler = async ({ request }) => {
 	}
 
 	let processed = false;
+	let handled = false;
 
 	if (ACTIVE_EVENTS.includes(payload.event) || isDeferredAuthenticated) {
+		handled = true;
 		let oldSubId: string | null;
 		({ processed, oldSubId } = await handleWebhookEvent({ ...base, plan, status: 'active' }));
 		// New sub is confirmed active — retire the previous live sub, if any.
@@ -213,11 +212,13 @@ export const POST: RequestHandler = async ({ request }) => {
 			}
 		}
 	} else if (PAST_DUE_EVENTS.includes(payload.event)) {
+		handled = true;
 		// Keep `plan` as the tier the therapist was on — status='past_due' is
 		// what actually revokes access (see getEffectivePlan). A successful
 		// retry fires subscription.charged and restores status='active' cleanly.
 		({ processed } = await handleWebhookEvent({ ...base, plan, status: 'past_due' }));
 	} else if (CANCELLED_EVENTS.includes(payload.event)) {
+		handled = true;
 		// Keep `plan` as the tier the therapist had — status='cancelled' is what
 		// actually revokes access (see getEffectivePlan). Retaining it, not
 		// resetting to 0, is what lets the settings UI show "Pro — access until
@@ -228,8 +229,11 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	// A plan change just landed — reconcile which clients are bookable against
 	// the new cap immediately (upgrade unlocks, downgrade/cancellation locks).
+	// Also runs on a replay so a retry repairs a failed sync (it just recomputes, safe to repeat).
 	if (processed) {
 		logInfo('webhook.razorpay', `applied ${payload.event}`, { therapistId, plan, subId: subEntity.id });
+	}
+	if (handled) {
 		await syncClientActivationForCap(therapistId);
 	}
 
