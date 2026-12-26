@@ -12,7 +12,7 @@ import {
 } from '$lib/server/availability';
 import { getBookingNote } from '$lib/server/bookingNote';
 import { formatCancellationPolicy, formatReschedulePolicy } from '$lib/server/paymentPolicy';
-import { loadPortalSessions, cancelSessionAction } from '$lib/server/portalSessions';
+import { loadPortalSessions, cancelSessionAction, cancelFeeAction } from '$lib/server/portalSessions';
 
 export const load: PageServerLoad = async (event) => {
 	const { client, displayTimezone } = await event.parent();
@@ -117,6 +117,7 @@ export const actions: Actions = {
 	},
 
 	cancelSession: cancelSessionAction,
+	cancelFee: cancelFeeAction,
 
 	rescheduleSession: async (event) => {
 		if (!event.locals.clientId) {

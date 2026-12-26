@@ -88,3 +88,14 @@ export async function cancelSessionAction(event: RequestEvent) {
 		return fail(400, { message: 'That session could not be found' });
 	}
 }
+
+export async function cancelFeeAction(event: RequestEvent) {
+	const formData = await event.request.formData();
+	const appointmentId = formData.get('appointmentId')?.toString() ?? '';
+
+	const response = await event.fetch(`/api/portal/sessions/${encodeURIComponent(appointmentId)}/cancel-fee`);
+	if (!response.ok) {
+		return fail(response.status, { message: 'Could not load the cancellation fee' });
+	}
+	return { cancelFee: { appointmentId, ...(await response.json()) } };
+}

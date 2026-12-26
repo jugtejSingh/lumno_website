@@ -114,11 +114,11 @@
 
 	.btn-danger {
 		background: var(--danger);
-		color: var(--text-on-accent);
+		color: var(--beige-0);
 	}
 
 	.btn-danger:hover {
 		background: color-mix(in srgb, var(--danger) 85%, black);
-		color: var(--text-on-accent);
+		color: var(--beige-0);
 	}
 </style>

@@ -16,6 +16,7 @@
 		error,
 		confirmLabel = 'Delete',
 		busyLabel = 'Deleting…',
+		cancelLabel = 'Cancel',
 		children
 	}: {
 		open: boolean;
@@ -29,6 +30,7 @@
 		error: string;
 		confirmLabel?: string;
 		busyLabel?: string;
+		cancelLabel?: string;
 		// callers pass the message text (plain text or inline markup like <strong>) plus any hidden inputs; the dialog styles it
 		children: Snippet;
 	} = $props();
@@ -50,7 +52,7 @@
 		{/if}
 
 		<div class="actions">
-			<Button variant="secondary" onclick={handleClose} disabled={busy}>Cancel</Button>
+			<Button variant="secondary" onclick={handleClose} disabled={busy}>{cancelLabel}</Button>
 			<Button type="submit" variant="danger" disabled={busy}>
 				{busy ? busyLabel : confirmLabel}
 			</Button>

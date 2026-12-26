@@ -3,7 +3,7 @@ import type { Actions, PageServerLoad } from './$types';
 import { listClientsForUser } from '$lib/server/clients';
 import { setActiveClientCookie } from '$lib/server/activeClient';
 import { hasClientProfile } from '$lib/clientProfile';
-import { loadPortalSessions, cancelSessionAction } from '$lib/server/portalSessions';
+import { loadPortalSessions, cancelSessionAction, cancelFeeAction } from '$lib/server/portalSessions';
 
 // Portal home: who you are and your upcoming sessions. Everything else has its own page.
 export const load: PageServerLoad = async (event) => {
@@ -37,5 +37,6 @@ export const actions: Actions = {
 		return redirect(302, '/portal');
 	},
 
-	cancelSession: cancelSessionAction
+	cancelSession: cancelSessionAction,
+	cancelFee: cancelFeeAction
 };
