@@ -63,6 +63,7 @@
 	<PortalSessionList
 		sessions={data.sessions}
 		therapistName={data.therapistName}
+		currency={data.currency}
 		onreschedule={setReschedule}
 	/>
 	{#if rescheduleId}

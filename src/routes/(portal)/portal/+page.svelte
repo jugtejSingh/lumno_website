@@ -24,6 +24,7 @@
 		<PortalSessionList
 			sessions={data.sessions}
 			therapistName={data.therapistName}
+			currency={data.currency}
 			onreschedule={(id) => goto(`/portal/calendar?reschedule=${id}`)}
 		/>
 		{#if data.sessions.length === 0}
