@@ -16,6 +16,7 @@ import { resourceActions } from '$lib/server/resourceActions';
 import { therapistScope } from '$lib/server/resources';
 import { listClientsWithNotes } from '$lib/server/notes';
 import { noteActions } from '$lib/server/noteActions';
+import { refundActions } from '$lib/server/refundActions';
 import { getIntakeResponseIdForClient } from '$lib/server/intakeResponses';
 
 const updateErrorMessages = {
@@ -86,6 +87,7 @@ export const actions: Actions = {
 		return therapistScope(event.locals.therapistId!, formData.get('clientId')?.toString() ?? '');
 	}),
 	...noteActions(),
+	...refundActions(),
 
 	update: async (event) => {
 		const therapistId = event.locals.therapistId!;

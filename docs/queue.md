@@ -4,11 +4,18 @@ Updated 2026-12-26.
 
 ## In progress
 
-- Fix bugs in `docs/bugs.md`, one by one from the top. Now: #1 (late cancel, no warning): fee modal, option (a). Minimal backend done and reviewed (`?/cancelFee` action → GET cancel-fee API), reviewed. Frontend (fee modal) done and reviewed, waiting for your test/commit. Then #2
+- Fix bugs in `docs/bugs.md`, one by one from the top. Now: #3 (refunds and "Mark refunded" give a 404 on the client page): refund actions moved to shared `refundActions.ts` and used on both pages; reviewed, waiting for your test/commit
 
 ## Up next
 
+- Bug #3 review nits (you decide): on the client page a failed "Mark refunded" shows its error in the top banner, not next to the row; a successful one also reloads the whole client page (extra round trip)
+- Bug #2 review items (you decide): (1) the disconnect event now re-runs on every repeat, so a Razorpay retry that arrives after the therapist has reconnected would mark them disconnected again (fix: skip if the signature is already in `razorpay_event`); (2) stale comment at `webhooks/razorpay/+server.ts:83` and the `recordWebhookEvent` docstring in `billing.ts:270-272`
+- Bug #1 leftovers from review (you decide): an already-paid session still says "You'll be charged ₹X"; the cancel-fee API doesn't check session status; `openCancel` has no try/catch (no toast on network or session-expiry failure)
+
 ## Done
+
+- Bug #2 fixed: Razorpay webhook now does the work before recording the event, so failed runs get retried; client-booking sync also reruns on repeats
+- Bug #1 fixed: portal Cancel opens a modal with the current fee (`?/cancelFee` → cancel-fee API); red button text made white for readability
 
 - Reorganized `docs/bugs.md`: duplicates merged, split into Real (#1–35) and Potential (#36–64), renumbered by severity. Bug numbers below are the old ones; each entry shows "(was #…)"
 
