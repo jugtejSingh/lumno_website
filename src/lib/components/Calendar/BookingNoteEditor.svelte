@@ -18,7 +18,14 @@
 	const changed = $derived(text.trim() !== saved.trim());
 </script>
 
-<form class="note-editor" method="POST" action="?/saveBookingNote" use:enhance>
+<form class="note-editor" method="POST" action="?/saveBookingNote"
+	use:enhance={() => {
+		// keep the typed note after saving: the draft is seeded once, so a reset would blank it
+		return async ({ update }) => {
+			await update({ reset: false });
+		};
+	}}
+>
 	<Textarea
 		label="Note for your clients"
 		info="Shown to clients above the booking calendar in their portal, e.g. that payment is due before the session starts. Your cancellation and rescheduling policies are already shared with clients from Settings (each has its own windows), so you don't need to repeat them here."

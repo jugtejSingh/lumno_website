@@ -6,6 +6,8 @@
 	import ClientProfileFields from '$lib/components/Clients/ClientProfileFields.svelte';
 	import PhoneVerification from '$lib/components/Clients/PhoneVerification.svelte';
 	import { enhance } from '$lib/enhance';
+	import { toast } from 'svelte-sonner';
+	import type { SubmitFunction } from '@sveltejs/kit';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -15,6 +17,17 @@
 	let phone = $state(data.pendingPhone || data.clientPhone);
 	let timezone = $state(data.clientTimezone);
 	let profile = $state(structuredClone(data.clientProfile));
+
+	// The fields are seeded once from the load data, so the form must not be reset
+	// after a save: a reset blanks them and the next Save would send the blanks.
+	const keepFieldsAfterSave: SubmitFunction = () => {
+		return async ({ update, result }) => {
+			await update({ reset: false });
+			if (result.type === 'success') {
+				toast.success('Saved');
+			}
+		};
+	};
 
 	// saveProfile tags its failure with the field it belongs to, shown under that field
 	const profileError = $derived.by(() => {
@@ -28,7 +41,7 @@
 <div class="section">
 	<div class="section-title">Your details</div>
 	<Card>
-		<form class="details-form" method="POST" action="?/saveDetails" use:enhance>
+		<form class="details-form" method="POST" action="?/saveDetails" use:enhance={keepFieldsAfterSave}>
 			<PhoneInput name="phone" bind:value={phone} />
 			<div class="hint">
 				Optional. Add and verify a WhatsApp number and your reminders come there instead of email.
@@ -77,7 +90,7 @@
 		{/if}
 	</Card>
 	<Card>
-		<form class="details-form" method="POST" action="?/saveProfile" use:enhance>
+		<form class="details-form" method="POST" action="?/saveProfile" use:enhance={keepFieldsAfterSave}>
 			<div class="hint">{data.therapistName} can see these details.</div>
 			<ClientProfileFields bind:profile error={profileError} />
 			<Button type="submit" variant="primary" size="sm">Save</Button>
