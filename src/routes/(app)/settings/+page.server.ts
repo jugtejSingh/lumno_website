@@ -35,7 +35,6 @@ import { isValidTimeZone, timeZoneOptions } from '$lib/server/timezone';
 import { getOutreachState, generateOutreachLink, disableOutreach } from '$lib/server/outreach';
 import { describeAuthError, describeOAuthError } from '$lib/server/authErrors';
 import { logError } from '$lib/server/log';
-import { disconnectGoogle } from '$lib/server/accountManagement';
 import {
 	getClientFieldHeadings,
 	parseClientFieldHeadings,
@@ -400,15 +399,6 @@ export const actions: Actions = {
 		await disableOutreach(locals.therapistId!);
 	},
 
-	disconnectGoogleCalendar: async ({ locals }) => {
-		const result = await disconnectGoogle(locals.user!.id);
-		if ('error' in result) {
-			return fail(400, {
-				message: 'Google is your only way to sign in. Set a password first, then disconnect.'
-			});
-		}
-		return { disconnected: true };
-	},
 	connectGoogleCalendar: async (event) => {
 		let url: string | undefined;
 		try {

@@ -899,9 +899,11 @@
 	<OutreachSettings token={data.outreach.token} expiresAt={data.outreach.expiresAt} />
 </div>
 
-<div class="outreach">
-	<GoogleCalendarSettings connected={data.googleConnected} />
-</div>
+{#if !data.googleConnected}
+	<div class="outreach">
+		<GoogleCalendarSettings />
+	</div>
+{/if}
 
 <style>
 	.settings {
