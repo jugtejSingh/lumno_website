@@ -44,7 +44,7 @@
 	{#if statusOptions}
 		<Select label="Status" name="status" options={statusOptions} bind:value={status} />
 	{/if}
-	<Input label="Rate per session" name="rate" placeholder="150" bind:value={rate} />
+	<Input label="Rate per session" name="rate" placeholder="150" bind:value={rate} error={errors.rate} />
 	<ClientCustomFields headings={fieldHeadings} bind:values={customFields} />
 </div>
 

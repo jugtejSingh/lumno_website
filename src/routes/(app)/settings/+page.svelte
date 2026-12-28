@@ -414,12 +414,14 @@
 					name="yearsExperience"
 					info="Shown on your card only if &quot;Show My Years of Experience&quot; is on."
 					bind:value={years}
+					error={errorFor('yearsExperience')}
 				/>
 				<Input
 					label="Session Rate"
 					name="sessionRate"
 					info="Shown to other practitioners only if &quot;Show My Session Rate&quot; is on. It doesn't change what any client pays; each client's rate is set on their own profile."
 					bind:value={rate}
+					error={errorFor('sessionRate')}
 				/>
 			</div>
 		</div>

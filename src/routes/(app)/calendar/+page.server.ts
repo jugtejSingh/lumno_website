@@ -17,7 +17,7 @@ import { listClients } from '$lib/server/clients';
 import { parseMonthParam } from '$lib/server/dateParams';
 import { db } from '$lib/server/db';
 import { client } from '$lib/server/db/schema';
-import { addCharge } from '$lib/server/payments';
+import { addCharge, parseRate, RATE_ERROR_MESSAGE } from '$lib/server/payments';
 import { listDayKindsForMonth } from '$lib/server/schedule';
 import {
 	getSlotDesign,
@@ -377,13 +377,12 @@ export const actions: Actions = {
 		if (!start || !end) {
 			return fail(400, { message: 'Pick a valid start and end time' });
 		}
-		let rate = 0;
-		if (rateRaw) {
-			rate = Number(rateRaw);
-			if (!Number.isFinite(rate) || rate < 0) {
-				return fail(400, { message: 'Rate must be a number of 0 or more' });
-			}
+		const parsedRate = parseRate(rateRaw);
+		if (parsedRate === 'invalid') {
+			return fail(400, { message: RATE_ERROR_MESSAGE });
 		}
+		// a blank rate means a free session
+		const rate = parsedRate ?? 0;
 
 		const result = await createAppointmentForTherapist(therapistId, {
 			...(customName ? { customName } : { clientId }),

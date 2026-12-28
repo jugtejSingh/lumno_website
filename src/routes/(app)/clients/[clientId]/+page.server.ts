@@ -11,7 +11,15 @@ import {
 } from '$lib/server/clients';
 import { getClientFieldHeadings, mergeClientFieldValues } from '$lib/server/clientFields';
 import { listUpcomingAppointmentsForClient, listPastAppointmentsForClient } from '$lib/server/appointments';
-import { addCharge, deletePayment, setPaymentStatus, updatePayment } from '$lib/server/payments';
+import {
+	addCharge,
+	deletePayment,
+	parseAmount,
+	parseRate,
+	RATE_ERROR_MESSAGE,
+	setPaymentStatus,
+	updatePayment
+} from '$lib/server/payments';
 import { resourceActions } from '$lib/server/resourceActions';
 import { therapistScope } from '$lib/server/resources';
 import { listClientsWithNotes } from '$lib/server/notes';
@@ -36,13 +44,7 @@ const PAYMENT_NOT_FOUND = 'That payment could not be found — it may have been 
 const PAID_NOT_DELETABLE = 'A paid or refunded payment can’t be deleted — it’s the record of money received.';
 const PAID_NOT_REPRICEABLE = 'A paid payment’s amount can’t be changed — only its note.';
 
-function parseAmount(raw: FormDataEntryValue | null): number | null {
-	const amount = Number(raw);
-	if (!Number.isFinite(amount) || amount < 1) {
-		return null;
-	}
-	return amount;
-}
+const AMOUNT_ERROR_MESSAGE = 'Enter a whole number of rupees, from ₹1 up to ₹10,00,000.';
 
 export const load: PageServerLoad = async (event) => {
 	const { therapist } = await event.parent();
@@ -103,6 +105,10 @@ export const actions: Actions = {
 		if (!validStatuses.includes(status as ClientStatus)) {
 			return fail(400, { message: 'Invalid status' });
 		}
+		const rate = parseRate(rateRaw);
+		if (rate === 'invalid') {
+			return fail(400, { message: RATE_ERROR_MESSAGE });
+		}
 
 		const [headings, existingFields] = await Promise.all([
 			getClientFieldHeadings(therapistId),
@@ -114,7 +120,7 @@ export const actions: Actions = {
 
 		const result = await updateClient(therapistId, clientId, {
 			name,
-			rate: rateRaw ? Number(rateRaw) : null,
+			rate,
 			customFields: mergeClientFieldValues(existingFields, headings, formData),
 			status: status as ClientStatus
 		});
@@ -153,7 +159,7 @@ export const actions: Actions = {
 		const note = formData.get('note')?.toString().trim() || null;
 
 		if (amount === null) {
-			return fail(400, { message: 'Enter an amount greater than 0' });
+			return fail(400, { message: AMOUNT_ERROR_MESSAGE });
 		}
 
 		await addCharge(therapistId, { clientId: event.params.clientId, amount, note });
@@ -180,7 +186,7 @@ export const actions: Actions = {
 		if (formData.has('amount')) {
 			const amount = parseAmount(formData.get('amount'));
 			if (amount === null) {
-				return fail(400, { message: 'Enter an amount greater than 0' });
+				return fail(400, { message: AMOUNT_ERROR_MESSAGE });
 			}
 			input.amount = amount;
 		}

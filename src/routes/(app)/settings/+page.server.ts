@@ -21,6 +21,7 @@ import {
 	getManualPayDetails,
 	updateManualPayDetails
 } from '$lib/server/paymentSettings';
+import { parseRate, RATE_ERROR_MESSAGE } from '$lib/server/payments';
 import { putObject, deleteObject, signedUrl } from '$lib/server/storage';
 import { randomUUID } from 'node:crypto';
 import { connectionHealth, revokeConnection } from '$lib/server/razorpayConnection';
@@ -154,15 +155,22 @@ export const load: PageServerLoad = async ({ locals, parent, url, request }) => 
 	};
 };
 
-function parseIntOrNull(value: string): number | null {
-	if (!value.trim()) {
+const MAX_YEARS_EXPERIENCE = 80;
+
+// Blank means "not shown" (null); otherwise a whole number of years from 0 to 80.
+function parseYearsExperience(raw: string): number | null | 'invalid' {
+	const trimmed = raw.trim();
+	if (trimmed === '') {
 		return null;
 	}
-	const n = Number.parseInt(value, 10);
-	if (!Number.isFinite(n) || n < 0) {
-		return null;
+	const years = Number(trimmed);
+	if (!Number.isInteger(years)) {
+		return 'invalid';
 	}
-	return n;
+	if (years < 0 || years > MAX_YEARS_EXPERIENCE) {
+		return 'invalid';
+	}
+	return years;
 }
 
 export const actions: Actions = {
@@ -190,14 +198,25 @@ export const actions: Actions = {
 				.split(',')
 				.map((t) => t.trim())
 				.filter(Boolean) ?? [];
+		const yearsExperience = parseYearsExperience(form.get('yearsExperience')?.toString() ?? '');
+		if (yearsExperience === 'invalid') {
+			return fail(400, {
+				field: 'yearsExperience',
+				message: 'Enter a whole number of years, up to 80.'
+			});
+		}
+		const sessionRate = parseRate(form.get('sessionRate')?.toString() ?? '');
+		if (sessionRate === 'invalid') {
+			return fail(400, { field: 'sessionRate', message: RATE_ERROR_MESSAGE });
+		}
 		const referral = {
 			name,
 			bio: form.get('bio')?.toString().trim() ?? '',
 			tags,
 			location: form.get('location')?.toString().trim() || null,
 			sessionFormat,
-			yearsExperience: parseIntOrNull(form.get('yearsExperience')?.toString() ?? ''),
-			sessionRate: parseIntOrNull(form.get('sessionRate')?.toString() ?? ''),
+			yearsExperience,
+			sessionRate,
 			referralVisible: form.get('referralVisible') === 'on',
 			referralShowYears: form.get('referralShowYears') === 'on',
 			referralShowRate: form.get('referralShowRate') === 'on'

@@ -49,6 +49,11 @@ function keptAmount() {
 	return sql`(${payment.amount} - coalesce(${paymentRefund.amount}, 0))`;
 }
 
+// Cap of ₹10,00,000, far below the integer column limit.
+export const MAX_RUPEES = 1_000_000;
+
+export const RATE_ERROR_MESSAGE = 'Enter a whole number of rupees, up to ₹10,00,000.';
+
 export function parseAmount(raw: FormDataEntryValue | null): number | null {
 	const amount = Number(raw);
 	// amount is a whole-rupee integer column — a fractional value would otherwise
@@ -56,7 +61,30 @@ export function parseAmount(raw: FormDataEntryValue | null): number | null {
 	if (!Number.isInteger(amount) || amount < 1) {
 		return null;
 	}
+	if (amount > MAX_RUPEES) {
+		return null;
+	}
 	return amount;
+}
+
+/**
+ * Parses a client's session rate from a form field.
+ * Blank means "no rate" (null). Otherwise it must be a whole number of rupees
+ * from 0 (free client) up to MAX_RUPEES, or the result is 'invalid'.
+ */
+export function parseRate(raw: string): number | null | 'invalid' {
+	const trimmed = raw.trim();
+	if (trimmed === '') {
+		return null;
+	}
+	const rate = Number(trimmed);
+	if (!Number.isInteger(rate)) {
+		return 'invalid';
+	}
+	if (rate < 0 || rate > MAX_RUPEES) {
+		return 'invalid';
+	}
+	return rate;
 }
 
 // ---- single-session / ad-hoc charges ----------------------------------

@@ -1,6 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { addClient, deleteClient, listClients, resendInvite } from '$lib/server/clients';
+import { parseRate, RATE_ERROR_MESSAGE } from '$lib/server/payments';
 import { getClientFieldHeadings, mergeClientFieldValues } from '$lib/server/clientFields';
 
 const addErrorMessages = {
@@ -39,7 +40,12 @@ export const actions: Actions = {
 		if (!email) {
 			fieldErrors.email = 'Email is required to invite the client';
 		}
-		if (Object.keys(fieldErrors).length > 0) {
+		const rate = parseRate(rateRaw);
+		if (rate === 'invalid') {
+			fieldErrors.rate = RATE_ERROR_MESSAGE;
+		}
+		// the 'invalid' test is redundant at runtime (fieldErrors.rate is set) but narrows rate's type below
+		if (Object.keys(fieldErrors).length > 0 || rate === 'invalid') {
 			return fail(400, { fieldErrors });
 		}
 
@@ -49,7 +55,7 @@ export const actions: Actions = {
 			{
 				name,
 				email,
-				rate: rateRaw ? Number(rateRaw) : null,
+				rate,
 				customFields: mergeClientFieldValues({}, headings, formData)
 			},
 			event.url.origin
