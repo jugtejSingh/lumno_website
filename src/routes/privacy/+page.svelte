@@ -79,8 +79,9 @@
 			events and Google Meet links for that practitioner's own appointments, and for nothing else.
 			We do not read their other events, contacts, email, or any other Google data. We store the
 			access tokens needed to do this on the practitioner's behalf. The practitioner can revoke
-			access at any time from Settings or from their Google account's permissions page, and we
-			delete the tokens when they do.
+			access at any time from their Google account's permissions page, after which the stored
+			tokens stop working. To have them deleted, email
+			<a href="mailto:support@lumno.in">support@lumno.in</a>.
 		</p>
 		<p>
 			Google user data is never sold, never used for advertising, never shared with anyone except as

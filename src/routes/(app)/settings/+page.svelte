@@ -227,10 +227,6 @@
 	let savedValues = $state(currentValues());
 	const dirty = $derived(currentValues() !== savedValues);
 
-	// account section stays non-functional (out of scope). Email is display-only —
-	// changing it isn't supported here.
-	let password = $state('');
-
 	const specialtyTags = $derived(
 		specialties.map((label, i) => ({ label, color: colors[i % colors.length] }))
 	);
@@ -281,10 +277,6 @@
 		document
 			.querySelector('.settings .field-error, .settings .form-error')
 			?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-	}
-
-	function updatePassword() {
-		password = '';
 	}
 </script>
 
@@ -875,18 +867,6 @@
 		</div>
 	</Card>
 
-	<Card>
-		<div class="section">
-			<div class="section-title">Account</div>
-			<div class="field">
-				<span class="field-label">Email</span>
-				<div class="field-static">{data.user.email}</div>
-			</div>
-			<Input label="New Password" type="password" placeholder="••••••••" bind:value={password} />
-			<div><Button variant="secondary" onclick={updatePassword}>Update Password</Button></div>
-		</div>
-	</Card>
-
 	<!-- nothing edited yet = nothing to save, so the bar isn't there at all -->
 	{#if dirty || saveLabel === 'Saved'}
 		<div class="save-bar">
@@ -904,6 +884,45 @@
 		<GoogleCalendarSettings />
 	</div>
 {/if}
+
+<div class="outreach">
+	<Card>
+		<div class="section">
+			<div class="section-title">Account</div>
+			<div class="field">
+				<span class="field-label">Email</span>
+				<div class="field-static">{data.user.email}</div>
+			</div>
+			<form
+				class="password-form"
+				method="POST"
+				action="?/changePassword"
+				use:enhance={() => {
+					return async ({ update, result }) => {
+						// default update() resets the fields on success and refreshes `form`
+						await update();
+						if (result.type === 'success') {
+							toast.success('Password updated');
+						}
+					};
+				}}
+			>
+				<Input label="Current Password" type="password" name="currentPassword" placeholder="••••••••" />
+				<Input label="New Password" type="password" name="newPassword" placeholder="••••••••" />
+				<Input
+					label="Confirm New Password"
+					type="password"
+					name="confirmPassword"
+					placeholder="••••••••"
+				/>
+				{#if form && 'passwordMessage' in form && form.passwordMessage}
+					<div class="form-error">{form.passwordMessage}</div>
+				{/if}
+				<div><Button variant="secondary" type="submit">Update Password</Button></div>
+			</form>
+		</div>
+	</Card>
+</div>
 
 <style>
 	.settings {
@@ -933,6 +952,12 @@
 	.save-bar :global(.btn) {
 		font-size: clamp(15px, 4vw, 19px);
 		padding: clamp(13px, 3.6vw, 20px) clamp(30px, 10vw, 64px);
+	}
+
+	.password-form {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
 	}
 
 	.outreach {
