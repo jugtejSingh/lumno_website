@@ -712,7 +712,7 @@
 				>
 					<option value="">No 50% tier — straight to 100%</option>
 					{#each data.hourOptions as o (o.hours)}
-						<option value={o.hours}>{o.label}</option>
+						<option value={String(o.hours)}>{o.label}</option>
 					{/each}
 				</select>
 				{#if errorFor('partialChangeWindowHours')}<span class="field-error"
@@ -760,7 +760,7 @@
 					>
 						<option value="">No 50% tier — straight to 100%</option>
 						{#each data.hourOptions as o (o.hours)}
-							<option value={o.hours}>{o.label}</option>
+							<option value={String(o.hours)}>{o.label}</option>
 						{/each}
 					</select>
 					{#if errorFor('reschedulePartialChangeWindowHours')}<span class="field-error"
