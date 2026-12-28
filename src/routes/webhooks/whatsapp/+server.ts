@@ -1,7 +1,6 @@
 import { error, json, text } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import type { RequestHandler } from './$types';
-import { logInfo } from '$lib/server/log';
 
 // Meta's one-time subscription handshake: echo hub.challenge back as plain text.
 export const GET: RequestHandler = async ({ url }) => {
@@ -16,10 +15,9 @@ export const GET: RequestHandler = async ({ url }) => {
 	return text(challenge);
 };
 
-// ponytail: logs the payload and nothing else. Add signature verification
-// (x-hub-signature-256 over the raw body) before this does anything real.
-export const POST: RequestHandler = async ({ request }) => {
-	const rawBody = await request.text();
-	logInfo('whatsapp.webhook', rawBody);
+// We don't handle incoming WhatsApp events yet, so the body is never read or logged.
+// shortcut: anyone can post here, harmless while it does nothing; add signature
+// verification (x-hub-signature-256 over the raw body) before handling any event.
+export const POST: RequestHandler = async () => {
 	return json({ received: true });
 };
