@@ -893,33 +893,65 @@
 				<span class="field-label">Email</span>
 				<div class="field-static">{data.user.email}</div>
 			</div>
-			<form
-				class="password-form"
-				method="POST"
-				action="?/changePassword"
-				use:enhance={() => {
-					return async ({ update, result }) => {
-						// default update() resets the fields on success and refreshes `form`
-						await update();
-						if (result.type === 'success') {
-							toast.success('Password updated');
-						}
-					};
-				}}
-			>
-				<Input label="Current Password" type="password" name="currentPassword" placeholder="••••••••" />
-				<Input label="New Password" type="password" name="newPassword" placeholder="••••••••" />
-				<Input
-					label="Confirm New Password"
-					type="password"
-					name="confirmPassword"
-					placeholder="••••••••"
-				/>
-				{#if form && 'passwordMessage' in form && form.passwordMessage}
-					<div class="form-error">{form.passwordMessage}</div>
-				{/if}
-				<div><Button variant="secondary" type="submit">Update Password</Button></div>
-			</form>
+			{#if data.hasPassword}
+				<form
+					class="password-form"
+					method="POST"
+					action="?/changePassword"
+					use:enhance={() => {
+						return async ({ update, result }) => {
+							// default update() resets the fields on success and refreshes `form`
+							await update();
+							if (result.type === 'success') {
+								toast.success('Password updated');
+							}
+						};
+					}}
+				>
+					<Input label="Current Password" type="password" name="currentPassword" placeholder="••••••••" />
+					<Input label="New Password" type="password" name="newPassword" placeholder="••••••••" />
+					<Input
+						label="Confirm New Password"
+						type="password"
+						name="confirmPassword"
+						placeholder="••••••••"
+					/>
+					{#if form && 'passwordMessage' in form && form.passwordMessage}
+						<div class="form-error">{form.passwordMessage}</div>
+					{/if}
+					<div><Button variant="secondary" type="submit">Update Password</Button></div>
+				</form>
+			{:else}
+				<div class="helper">
+					You sign in with Google. Set a password to also sign in with your email.
+				</div>
+				<form
+					class="password-form"
+					method="POST"
+					action="?/setPassword"
+					use:enhance={() => {
+						return async ({ update, result }) => {
+							// default update() resets the fields on success and refreshes `data`
+							await update();
+							if (result.type === 'success') {
+								toast.success('Password set');
+							}
+						};
+					}}
+				>
+					<Input label="New Password" type="password" name="newPassword" placeholder="••••••••" />
+					<Input
+						label="Confirm New Password"
+						type="password"
+						name="confirmPassword"
+						placeholder="••••••••"
+					/>
+					{#if form && 'passwordMessage' in form && form.passwordMessage}
+						<div class="form-error">{form.passwordMessage}</div>
+					{/if}
+					<div><Button variant="secondary" type="submit">Set Password</Button></div>
+				</form>
+			{/if}
 		</div>
 	</Card>
 </div>

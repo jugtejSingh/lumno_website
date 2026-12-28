@@ -47,7 +47,17 @@ const QR_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 // choices in the "Upcoming Sessions Per Client" dropdown; no limit is posted as ''
 const MAX_UPCOMING_OPTIONS = [1, 2, 3];
 
-export const load: PageServerLoad = async ({ locals, parent, url }) => {
+// True when the user has an email+password login (Google-only sign-ups don't).
+function hasCredentialLogin(accounts: { providerId: string }[]): boolean {
+	for (const account of accounts) {
+		if (account.providerId === 'credential') {
+			return true;
+		}
+	}
+	return false;
+}
+
+export const load: PageServerLoad = async ({ locals, parent, url, request }) => {
 	const { therapist } = await parent();
 	const therapistId = locals.therapistId!;
 
@@ -62,7 +72,8 @@ export const load: PageServerLoad = async ({ locals, parent, url }) => {
 		bookingRules,
 		clientFieldHeadings,
 		referralCreditOwed,
-		outreach
+		outreach,
+		accounts
 	] = await Promise.all([
 		getReferralProfile(therapistId),
 		getNotificationSettings(therapistId),
@@ -77,7 +88,8 @@ export const load: PageServerLoad = async ({ locals, parent, url }) => {
 		getBookingRules(therapistId),
 		getClientFieldHeadings(therapistId),
 		hasUnclaimedCredit(therapistId),
-		getOutreachState(therapistId)
+		getOutreachState(therapistId),
+		auth.api.listUserAccounts({ headers: request.headers })
 	]);
 
 	let qrUrl: string | null = null;
@@ -132,6 +144,7 @@ export const load: PageServerLoad = async ({ locals, parent, url }) => {
 		outreach,
 		billing,
 		googleConnected,
+		hasPassword: hasCredentialLogin(accounts),
 		hourOptions,
 		minNoticeOptions,
 		razorpay,
@@ -434,6 +447,37 @@ export const actions: Actions = {
 		}
 
 		return { passwordChanged: true };
+	},
+
+	// Add a first password for a signed-in user who signed up with Google and has none.
+	// Other devices stay signed in.
+	setPassword: async (event) => {
+		const formData = await event.request.formData();
+		const newPassword = formData.get('newPassword')?.toString() ?? '';
+		const confirmPassword = formData.get('confirmPassword')?.toString() ?? '';
+
+		if (!newPassword) {
+			return fail(400, { passwordMessage: 'Enter a new password.' });
+		}
+		if (newPassword !== confirmPassword) {
+			return fail(400, { passwordMessage: "Passwords don't match." });
+		}
+
+		try {
+			await auth.api.setPassword({
+				body: { newPassword },
+				headers: event.request.headers
+			});
+		} catch (error) {
+			const failure = describeAuthError(
+				'settings.setPassword',
+				error,
+				'Could not set your password. Please try again.'
+			);
+			return fail(failure.status, { passwordMessage: failure.message });
+		}
+
+		return { passwordSet: true };
 	},
 
 	connectGoogleCalendar: async (event) => {
