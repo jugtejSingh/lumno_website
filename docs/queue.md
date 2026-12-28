@@ -1,17 +1,17 @@
 # Work queue
 
-Updated 2026-12-26.
+Updated 2026-12-28.
 
 ## In progress
 
 - Fix bugs in `docs/bugs.md`, one by one from the top. Now: #4 (no "Forgot password" flow). Flow 1 backend: done and reviewed (findings 1–3 to decide after frontend). Flow 2 (set new password) backend: done and reviewed (findings in chat, decide after frontend). Frontend stage for flows 1+2: done and reviewed. All flows built; waiting for you to test, commit and pick review findings (full list in chat). Decided: role-aware landing, revoke other sessions on reset, mark email verified on reset, confirm-password field, after reset go to login with "Password updated", 1h link
 
-- Bug #5 part 1: remove Google disconnect (Option A: connect button only, card hidden once connected). Backend and frontend done and reviewed. Waiting for you to test and commit. Review finding (you decide): privacy policy (`privacy/+page.svelte:80-82`) still says access can be revoked "from Settings" and that tokens are deleted when revoked
+- Bug #5 part 1: remove Google disconnect (Option A: connect button only, card hidden once connected). Backend and frontend done and reviewed. Waiting for you to test and commit. Privacy policy wording fixed (revoke via Google; email support to delete tokens)
+- Bug #5 part 2: "Update Password" in Settings. Flow 1 (change password): backend done and reviewed (findings in chat, you decide: wrong current password shows sign-in text; no per-account guess limit). Next: frontend stage (waiting for go-ahead). Flow 2 (set password for Google-only users) after. Decided: action calls `auth.api` directly (no extra endpoint), sign out other devices, confirm field, Account card moved out of the settings form
 
 ## Up next
 
-- Bug #5 part 2: "Update Password" in Settings → Account does nothing. Next, after part 1
-- If Google access is revoked from Google's side, `googleConnected` may stay true, so the connect card stays hidden (not checked)
+- If Google access is revoked from Google's side, `googleConnected` may stay true, so the connect card stays hidden (not checked). Also: tokens aren't deleted when Google rejects them; could auto-delete later
 
 - Bug #3 review nits (you decide): on the client page a failed "Mark refunded" shows its error in the top banner, not next to the row; a successful one also reloads the whole client page (extra round trip)
 - Bug #2 review items (you decide): (1) the disconnect event now re-runs on every repeat, so a Razorpay retry that arrives after the therapist has reconnected would mark them disconnected again (fix: skip if the signature is already in `razorpay_event`); (2) stale comment at `webhooks/razorpay/+server.ts:83` and the `recordWebhookEvent` docstring in `billing.ts:270-272`

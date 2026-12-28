@@ -399,6 +399,43 @@ export const actions: Actions = {
 		await disableOutreach(locals.therapistId!);
 	},
 
+	// Change password for a signed-in user who already has one. Errors use
+	// passwordMessage (not message) so they show in the Account card, not the page banner.
+	changePassword: async (event) => {
+		const formData = await event.request.formData();
+		const currentPassword = formData.get('currentPassword')?.toString() ?? '';
+		const newPassword = formData.get('newPassword')?.toString() ?? '';
+		const confirmPassword = formData.get('confirmPassword')?.toString() ?? '';
+
+		if (!currentPassword) {
+			return fail(400, { passwordMessage: 'Enter your current password.' });
+		}
+		if (!newPassword) {
+			return fail(400, { passwordMessage: 'Enter a new password.' });
+		}
+		if (newPassword !== confirmPassword) {
+			return fail(400, { passwordMessage: "Passwords don't match." });
+		}
+
+		try {
+			// revokeOtherSessions signs out every other device; better-auth issues a
+			// fresh session cookie for this one
+			await auth.api.changePassword({
+				body: { currentPassword, newPassword, revokeOtherSessions: true },
+				headers: event.request.headers
+			});
+		} catch (error) {
+			const failure = describeAuthError(
+				'settings.changePassword',
+				error,
+				'Could not update your password. Please try again.'
+			);
+			return fail(failure.status, { passwordMessage: failure.message });
+		}
+
+		return { passwordChanged: true };
+	},
+
 	connectGoogleCalendar: async (event) => {
 		let url: string | undefined;
 		try {
