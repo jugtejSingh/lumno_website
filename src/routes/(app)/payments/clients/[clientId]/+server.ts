@@ -2,6 +2,7 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { getClientPaymentTotals, listPaymentsForClientPage } from '$lib/server/payments';
 import { listRefundsForTherapistPayments, type RefundSummary } from '$lib/server/paymentRefunds';
+import { parsePageParam } from '$lib/server/pageParam';
 
 const PAGE_SIZE = 10;
 
@@ -12,7 +13,7 @@ const PAGE_SIZE = 10;
 // with zero rows/totals rather than another therapist's data.
 export const GET: RequestHandler = async ({ params, url, locals }) => {
 	const therapistId = locals.therapistId!;
-	const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
+	const page = parsePageParam(url.searchParams.get('page'));
 
 	const [totals, history] = await Promise.all([
 		getClientPaymentTotals(therapistId, params.clientId),

@@ -6,6 +6,7 @@ import { getPaymentSettings, getManualPayDetails } from '$lib/server/paymentSett
 import { signedUrl } from '$lib/server/storage';
 import { connectionHealth } from '$lib/server/razorpayConnection';
 import { startInvoiceCheckout } from '$lib/server/sessionPayments';
+import { parsePageParam } from '$lib/server/pageParam';
 import { formatCurrency } from '$lib/format';
 
 const PAGE_SIZE = 5;
@@ -13,7 +14,7 @@ const PAGE_SIZE = 5;
 export const load: PageServerLoad = async (event) => {
 	const { client, currency } = await event.parent();
 
-	const page = Math.max(1, Number(event.url.searchParams.get('page')) || 1);
+	const page = parsePageParam(event.url.searchParams.get('page'));
 
 	// before listing, so a refund Razorpay has finished shows as refunded, not pending
 	await settlePendingRefundsForClient(client.id);
