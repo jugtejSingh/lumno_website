@@ -5,6 +5,7 @@
 	import Badge from '$lib/components/utils/Badge.svelte';
 	import ClientProfileFields from '$lib/components/Clients/ClientProfileFields.svelte';
 	import PhoneVerification from '$lib/components/Clients/PhoneVerification.svelte';
+	import { timeZoneLabel } from '$lib/timeZoneOptions';
 	import { enhance } from '$lib/enhance';
 	import { toast } from 'svelte-sonner';
 	import type { SubmitFunction } from '@sveltejs/kit';
@@ -55,9 +56,9 @@
 			<label class="field">
 				<span class="field-label">Timezone</span>
 				<select class="field-input" name="timezone" bind:value={timezone}>
-					<option value="">Same as {data.therapistName} ({data.therapistTimezone})</option>
-					{#each data.timezoneOptions as tz (tz)}
-						<option value={tz}>{tz}</option>
+					<option value="">Same as {data.therapistName} ({timeZoneLabel(data.therapistTimezone)})</option>
+					{#each data.timezoneOptions as tz (tz.value)}
+						<option value={tz.value}>{tz.label}</option>
 					{/each}
 				</select>
 			</label>

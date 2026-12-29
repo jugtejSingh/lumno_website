@@ -32,7 +32,8 @@ import {
 	formatHours
 } from '$lib/server/paymentPolicy';
 import { BOOKING_WINDOW_DAYS_OPTIONS } from '$lib/bookingSchedule';
-import { isValidTimeZone, timeZoneOptions } from '$lib/server/timezone';
+import { isValidTimeZone } from '$lib/server/timezone';
+import { normalizeTimeZone, timeZoneOptions } from '$lib/timeZoneOptions';
 import { getOutreachState, generateOutreachLink, disableOutreach } from '$lib/server/outreach';
 import { describeAuthError, describeOAuthError } from '$lib/server/authErrors';
 import { logError } from '$lib/server/log';
@@ -150,7 +151,7 @@ export const load: PageServerLoad = async ({ locals, parent, url, request }) => 
 		minNoticeOptions,
 		razorpay,
 		calendarError,
-		timezone: therapist.timezone,
+		timezone: normalizeTimeZone(therapist.timezone),
 		timezoneOptions: timeZoneOptions(therapist.timezone)
 	};
 };

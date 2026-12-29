@@ -23,16 +23,6 @@ export function isValidTimeZone(timeZone: string): boolean {
 	}
 }
 
-/** Options for the timezone dropdown, always including the saved value so it can be selected. */
-export function timeZoneOptions(current: string): string[] {
-	const options = Intl.supportedValuesOf('timeZone');
-	if (!options.includes(current)) {
-		options.push(current);
-		options.sort();
-	}
-	return options;
-}
-
 function getOffsetMinutes(date: Date, timeZone: string): number {
 	const parts = Object.fromEntries(
 		new Intl.DateTimeFormat('en-US', {

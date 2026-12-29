@@ -520,8 +520,8 @@
 					/>
 				</span>
 				<select class="field-input" name="timezone" bind:value={timezone}>
-					{#each data.timezoneOptions as tz (tz)}
-						<option value={tz}>{tz}</option>
+					{#each data.timezoneOptions as tz (tz.value)}
+						<option value={tz.value}>{tz.label}</option>
 					{/each}
 				</select>
 				{#if errorFor('timezone')}<span class="field-error">{errorFor('timezone')}</span>{/if}
