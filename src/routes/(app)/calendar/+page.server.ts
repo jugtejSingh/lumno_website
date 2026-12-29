@@ -161,7 +161,8 @@ const slotChangeErrorMessages: Record<NonNullable<SlotChangeResult['error']>, st
 	slot_not_found: 'That slot could not be found — reload and try again',
 	client_not_found: 'That client could not be found',
 	hybrid_slot: 'A slot where the client picks online or in person can’t be reserved',
-	reserved_overlap: 'A reserved slot can’t overlap another slot on the same day'
+	reserved_overlap: 'A reserved slot can’t overlap another slot on the same day',
+	same_start: 'Another slot on this day already starts at this time'
 };
 
 // "0".."6" (Sunday first) or null

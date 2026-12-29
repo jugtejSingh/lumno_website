@@ -20,7 +20,7 @@ export type WeeklySlotInput = {
 type SlotRow = typeof availabilitySlot.$inferSelect;
 
 export type SlotChangeResult = {
-	error?: 'slot_not_found' | 'client_not_found' | 'hybrid_slot' | 'reserved_overlap';
+	error?: 'slot_not_found' | 'client_not_found' | 'hybrid_slot' | 'reserved_overlap' | 'same_start';
 	booking?: MaterialiseResult;
 };
 
@@ -76,6 +76,21 @@ async function breaksReservedRule(
 	return false;
 }
 
+// Two slots at the same start time show as duplicate buttons, and booking picks the first one's modality
+async function startsAtSameTimeAsAnother(
+	therapistId: string,
+	input: WeeklySlotInput,
+	selfId: string | null
+): Promise<boolean> {
+	const others = await otherSlotsOnDay(therapistId, input.weekday, selfId);
+	for (const other of others) {
+		if (hhmm(other.startTime) === hhmm(input.startTime)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 // Meet events live at Google, so they go only once the holds are gone for good
 async function detachAll(rows: (typeof appointment.$inferSelect)[]) {
 	for (const row of rows) {
@@ -98,7 +113,10 @@ async function rebook(slotId: string): Promise<MaterialiseResult | undefined> {
 	}
 }
 
-export async function addSlot(therapistId: string, input: WeeklySlotInput): Promise<{ id?: string; error?: 'reserved_overlap' }> {
+export async function addSlot(therapistId: string, input: WeeklySlotInput): Promise<{ id?: string; error?: 'reserved_overlap' | 'same_start' }> {
+	if (await startsAtSameTimeAsAnother(therapistId, input, null)) {
+		return { error: 'same_start' };
+	}
 	if (await breaksReservedRule(therapistId, input, null, false)) {
 		return { error: 'reserved_overlap' };
 	}
@@ -135,6 +153,9 @@ export async function updateSlot(therapistId: string, slotId: string, input: Wee
 	}
 	if (await breaksReservedRule(therapistId, input, slotId, reserved)) {
 		return { error: 'reserved_overlap' };
+	}
+	if (await startsAtSameTimeAsAnother(therapistId, input, slotId)) {
+		return { error: 'same_start' };
 	}
 
 	const values = {

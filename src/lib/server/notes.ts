@@ -152,12 +152,12 @@ export async function listSharedNotesForClient(
 	clientId: string,
 	page: number,
 	pageSize: number
-): Promise<{ rows: Array<{ body: string; createdAt: Date }>; total: number }> {
+): Promise<{ rows: Array<{ id: string; body: string; createdAt: Date }>; total: number }> {
 	const where = and(eq(clientNote.clientId, clientId), eq(clientNote.visibility, 'shared'));
 
 	const [rows, [countRow]] = await Promise.all([
 		db
-			.select({ body: clientNote.body, createdAt: clientNote.createdAt })
+			.select({ id: clientNote.id, body: clientNote.body, createdAt: clientNote.createdAt })
 			.from(clientNote)
 			.where(where)
 			.orderBy(desc(clientNote.createdAt))

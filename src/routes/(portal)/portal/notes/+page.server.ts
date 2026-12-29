@@ -10,6 +10,7 @@ export const load: PageServerLoad = async (event) => {
 	const sharedNotes = await listSharedNotesForClient(client.id, page, PAGE_SIZE);
 
 	const notes = sharedNotes.rows.map((n) => ({
+		id: n.id,
 		date: n.createdAt.toLocaleDateString('en-US', {
 			month: 'short',
 			day: 'numeric',

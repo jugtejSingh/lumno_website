@@ -1,20 +1,32 @@
 # Work queue
 
-Updated 2026-12-28.
+Updated 2026-12-29.
 
 ## In progress
 
-- Bug #8: rates and amounts not validated (5 places). Option A approved. Flow 1 (client rate on add/edit): backend done and reviewed (findings in chat: "1e3"/"0x10" accepted as whole numbers, harmless; existing amount error messages don't mention the ₹10 lakh cap). Frontend done and reviewed (no new problems; a closed-then-reopened add dialog still shows the old error, same as name/email, already bug #21). Flow 1 waiting for you to test and commit. Flow 2 (client Payments tab charges): done and reviewed (note: an unpaid charge already stored over ₹10 lakh couldn't be note-edited; data not checked). Waiting for you to test and commit. Flow 3 (Settings rate + years): backend done and reviewed (note: a rate already saved between ₹10 lakh and the column max, or years over 80, would block saving until edited; negligible). Frontend done and reviewed, no problems. Flow 3 waiting for you to test and commit. Flow 4 (calendar walk-in): done and reviewed, no problems (₹0 walk-in still saves its charge). All 4 flows built; waiting for you to test and commit, then say whether to mark #8 fixed. Went with recommendations: cap ₹10,00,000, ₹0 rate allowed, Years of Experience fixed in flow 3, invoice builder skipped. Later flows: 2 Payments tab charges, 3 Settings rate + years, 4 calendar walk-in
+- Bug #11: duplicate keys crash lists (approved A+B, same start time only; Stage 1 backend done; Stage 2 frontend in progress)
 
 
 
 ## Up next
+
+- Bug #10 review notes (you decide): stale comments now that the hook has no E2E switch: `playwright.config.ts:32` and `src/routes/forms/[token]/+page.server.ts:13` (E2E=1 now only turns off the intake-submit limiter)
+
+- Bug #9 review note (you decide): saving a new unverified number also shows "Saved" (the pending hint shows next to it)
+
+- Bug #8 review notes (you decide): "1e3"/"0x10" read as whole numbers (harmless); older amount messages (refunds, payments page) don't mention the ₹10 lakh cap; an unpaid charge already stored over ₹10 lakh couldn't be note-edited (data not checked)
 
 - Bug #7 review note (you decide): the comment at `hooks.server.ts:18-20` says webhooks check their own signature; the WhatsApp one doesn't (harmless while it does nothing). Fix the comment or add the check when WhatsApp events are handled
 
 - Bug #6 review note (you decide, existed before): a saved fee window that isn't one of the dropdown choices shows blank, and the next save resets it or fails
 
 ## Done
+
+- Bug #10 fixed: global rate limit 150/min per IP, skipped in local dev
+
+- Bug #9 fixed: portal details and booking note keep their fields after saving
+
+- Bug #8 fixed: rates and amounts checked (client rate, Payments tab charges, Settings rate + years, calendar walk-in)
 
 - Bug #7 fixed: WhatsApp webhook POST replies OK without reading or logging the body
 

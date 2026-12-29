@@ -15,7 +15,7 @@
 
 <div class="section">
 	<div class="section-title">Notes & follow-ups from {data.therapistName.split(' ')[0]}</div>
-	{#each data.sharedNotes as n (n.date + n.text)}
+	{#each data.sharedNotes as n (n.id)}
 		<Card>
 			<div class="shared-head">
 				<div class="mono-date">{n.date}</div>

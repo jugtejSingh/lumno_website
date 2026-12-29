@@ -117,7 +117,7 @@
 			<div class="empty">No slots — clients can’t book this day.</div>
 		{:else}
 			<ul class="chips">
-				{#each effectiveDay.slots as slot (slot.startTime)}
+				{#each effectiveDay.slots as slot}
 					<li>
 						<button
 							type="button"

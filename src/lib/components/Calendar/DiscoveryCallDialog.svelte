@@ -96,7 +96,7 @@
 		{/if}
 
 		<div class="slot-grid" role="radiogroup" aria-label="Time">
-			{#each slots as slot (slot.startTime)}
+			{#each slots as slot}
 				<button
 					type="button"
 					class="slot-btn"
