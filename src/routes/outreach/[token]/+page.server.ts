@@ -3,7 +3,7 @@ import { error, fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { db } from '$lib/server/db';
 import { therapist, user } from '$lib/server/db/schema';
-import { parseMonthParam } from '$lib/server/dateParams';
+import { parseMonthParam, parseYearParam } from '$lib/server/dateParams';
 import { parseDateParts, parseTimeParts } from '$lib/server/appointments';
 import { listAvailabilityForMonth, createDiscoveryCall } from '$lib/server/availability';
 import { findTherapistIdByOutreachToken } from '$lib/server/outreach';
@@ -38,7 +38,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		.where(eq(therapist.id, therapistId));
 
 	const now = new Date();
-	const year = Number(url.searchParams.get('year')) || now.getFullYear();
+	const year = parseYearParam(url.searchParams.get('year'), now);
 	const month = parseMonthParam(url.searchParams.get('month'), now);
 
 	return {

@@ -1,12 +1,13 @@
 import type { PageServerLoad } from './$types';
 import { listSharedNotesForClient } from '$lib/server/notes';
+import { parsePageParam } from '$lib/server/pageParam';
 
 const PAGE_SIZE = 5;
 
 export const load: PageServerLoad = async (event) => {
 	const { client } = await event.parent();
 
-	const page = Math.max(1, Number(event.url.searchParams.get('page')) || 1);
+	const page = parsePageParam(event.url.searchParams.get('page'));
 	const sharedNotes = await listSharedNotesForClient(client.id, page, PAGE_SIZE);
 
 	const notes = sharedNotes.rows.map((n) => ({
