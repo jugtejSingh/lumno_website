@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { normalizeTimeZone, timeZoneOptions } from '$lib/timeZoneOptions';
+
 	// The client's own timezone, asked for at sign-up. Starts on the browser's guess so
 	// they only need to confirm it. `name` is left off when the page mirrors the value
 	// into several forms with hidden inputs instead.
@@ -12,13 +14,8 @@
 		error?: string;
 	} = $props();
 
-	const guess = Intl.DateTimeFormat().resolvedOptions().timeZone;
-	const options = Intl.supportedValuesOf('timeZone');
-	// the guess can be an alias (Asia/Calcutta) the canonical list doesn't have
-	if (guess && !options.includes(guess)) {
-		options.push(guess);
-		options.sort();
-	}
+	const guess = normalizeTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone ?? '');
+	const options = timeZoneOptions(guess);
 
 	// runs in the browser only, so the guess is the client's, not the server's
 	$effect(() => {
@@ -32,8 +29,8 @@
 	<span class="field-label">Your timezone</span>
 	<select class="field-input" {name} bind:value required>
 		<option value="" disabled>Pick your timezone</option>
-		{#each options as tz (tz)}
-			<option value={tz}>{tz}</option>
+		{#each options as tz (tz.value)}
+			<option value={tz.value}>{tz.label}</option>
 		{/each}
 	</select>
 	<span class="hint">Session times and reminders use this. You can change it later.</span>

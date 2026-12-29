@@ -1,6 +1,8 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { setClientProfile, setClientTimezone } from '$lib/server/clients';
+import { isValidTimeZone } from '$lib/server/timezone';
+import { normalizeTimeZone, timeZoneOptions } from '$lib/timeZoneOptions';
 import { parsePhone } from '$lib/phone';
 import { parseClientProfile } from '$lib/clientProfile';
 import {
@@ -17,8 +19,8 @@ export const load: PageServerLoad = async (event) => {
 		// verified number (or '') and the one waiting to be verified (or '')
 		clientPhone: client.phone ?? '',
 		pendingPhone: (await getPendingPhone(client.id)) ?? '',
-		clientTimezone: client.timezone ?? '',
-		timezoneOptions: Intl.supportedValuesOf('timeZone'),
+		clientTimezone: normalizeTimeZone(client.timezone ?? ''),
+		timezoneOptions: timeZoneOptions(client.timezone ?? ''),
 		clientProfile: {
 			dateOfBirth: client.dateOfBirth ?? '',
 			gender: client.gender ?? '',
@@ -45,7 +47,7 @@ export const actions: Actions = {
 
 		// '' means "use the therapist's timezone" — cleared back to null
 		const timezoneRaw = formData.get('timezone')?.toString() ?? '';
-		if (timezoneRaw && !Intl.supportedValuesOf('timeZone').includes(timezoneRaw)) {
+		if (timezoneRaw && !isValidTimeZone(timezoneRaw)) {
 			return fail(400, { message: 'Pick a valid timezone' });
 		}
 
