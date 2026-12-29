@@ -10,9 +10,11 @@ const redis = new Redis({
 // Global per-IP request limit, backed by the Upstash Redis instance we already
 // use elsewhere. Sliding window so a burst at the boundary of two fixed
 // windows can't double the effective rate.
+// The limit is 150 because one page visit costs several requests (page load,
+// __data.json, form actions, hover preloads), so 30 was hit by normal use.
 export const ratelimit = new Ratelimit({
 	redis,
-	limiter: Ratelimit.slidingWindow(30, '60 s'),
+	limiter: Ratelimit.slidingWindow(150, '60 s'),
 	analytics: true,
 	prefix: 'ratelimit'
 });

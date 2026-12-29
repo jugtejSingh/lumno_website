@@ -5,7 +5,6 @@ import { randomUUID } from 'node:crypto';
 import { logError } from '$lib/server/log';
 import { eq } from 'drizzle-orm';
 import { building, dev } from '$app/environment';
-import { env } from '$env/dynamic/private';
 import { auth } from '$lib/server/auth';
 import { db } from '$lib/server/db';
 import { therapist } from '$lib/server/db/schema';
@@ -19,13 +18,13 @@ import { svelteKitHandler } from 'better-auth/svelte-kit';
 // legitimately retry fast — IP throttling them only risks dropping a retry.
 const RATE_LIMIT_EXEMPT_PREFIXES = ['/webhooks/', '/api/cron/'];
 
-// Playwright's dev server sets E2E=1: one test file sends more than the 30 req/min
-// limit, and every hit also lands in the real Upstash Redis. `dev` is false in any
-// built server, so a stray E2E var in production can't switch the limiter off.
-const skipRateLimitForE2E = dev && env.E2E === '1';
+// Local dev (including Playwright's dev server) skips the global per-IP limit, so
+// local requests don't count against the real Upstash store. `dev` is false in any
+// built server, so production always applies it.
+const skipRateLimitInDev = dev;
 
 const handleRateLimit: Handle = async ({ event, resolve }) => {
-	if (skipRateLimitForE2E) {
+	if (skipRateLimitInDev) {
 		return resolve(event);
 	}
 	const isExempt = RATE_LIMIT_EXEMPT_PREFIXES.some((prefix) =>
