@@ -62,7 +62,7 @@
 		{#if slots.length === 0}
 			<div class="empty">No open times left on this day.</div>
 		{/if}
-		{#each slots as slot}
+		{#each slots as slot, i (i)}
 			<form
 				method="POST"
 				{action}
