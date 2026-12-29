@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { db } from '$lib/server/db';
-import { parseMonthParam } from '$lib/server/dateParams';
+import { parseMonthParam, parseYearParam } from '$lib/server/dateParams';
 import { client as clientTable } from '$lib/server/db/schema';
 import { parseDateParts, parseTimeParts } from '$lib/server/appointments';
 import {
@@ -18,7 +18,7 @@ export const load: PageServerLoad = async (event) => {
 	const { client, displayTimezone } = await event.parent();
 
 	const now = new Date();
-	const year = Number(event.url.searchParams.get('year')) || now.getFullYear();
+	const year = parseYearParam(event.url.searchParams.get('year'), now);
 	const month = parseMonthParam(event.url.searchParams.get('month'), now);
 
 	const [portalSessions, slotsByDay, bookingNote] = await Promise.all([

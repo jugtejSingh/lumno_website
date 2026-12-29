@@ -11,3 +11,22 @@ export function parseMonthParam(raw: string | null, now: Date): number {
 	}
 	return now.getMonth();
 }
+
+// A bad ?year= (missing, non-numeric, fractional, or far outside the current
+// year) must fall back to the current year instead of reaching the date
+// queries and crashing them.
+const YEARS_EITHER_SIDE = 5;
+
+export function parseYearParam(raw: string | null, now: Date): number {
+	const currentYear = now.getFullYear();
+	if (raw === null) {
+		return currentYear;
+	}
+	const value = Number(raw);
+	const earliestYear = currentYear - YEARS_EITHER_SIDE;
+	const latestYear = currentYear + YEARS_EITHER_SIDE;
+	if (Number.isInteger(value) && value >= earliestYear && value <= latestYear) {
+		return value;
+	}
+	return currentYear;
+}

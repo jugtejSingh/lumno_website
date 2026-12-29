@@ -14,7 +14,7 @@ import { sendAppointmentEmail, sendGuestBookingEmail } from '$lib/server/booking
 import { RESERVED_EVERY_WEEKS_OPTIONS } from '$lib/bookingSchedule';
 import { isValidEmail } from '$lib/isValidEmail';
 import { listClients } from '$lib/server/clients';
-import { parseMonthParam } from '$lib/server/dateParams';
+import { parseMonthParam, parseYearParam } from '$lib/server/dateParams';
 import { db } from '$lib/server/db';
 import { client } from '$lib/server/db/schema';
 import { addCharge, parseRate, RATE_ERROR_MESSAGE } from '$lib/server/payments';
@@ -109,7 +109,7 @@ export const load: PageServerLoad = async (event) => {
 	const { therapist } = await event.parent();
 	await markPastAppointmentsCompleted(therapist.id);
 	const now = new Date();
-	const year = Number(event.url.searchParams.get('year')) || now.getFullYear();
+	const year = parseYearParam(event.url.searchParams.get('year'), now);
 	const month = parseMonthParam(event.url.searchParams.get('month'), now);
 
 	const [appointments, clients, dayKinds, slotDesign, bookingNote] = await Promise.all([
