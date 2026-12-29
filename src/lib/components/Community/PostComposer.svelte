@@ -4,7 +4,6 @@
 	import Dialog from '$lib/components/utils/Dialog.svelte';
 	import Button from '$lib/components/utils/Button.svelte';
 	import { onDestroy, tick } from 'svelte';
-	import { toast } from 'svelte-sonner';
 	import {
 		COMMUNITY_IMAGE_TYPES,
 		COMMUNITY_VIDEO_TYPES,
@@ -47,6 +46,8 @@
 	let nextAttachedId = 0;
 	let posting = $state(false);
 	let postError = $state('');
+	// shown inside the composer because toasts render dimmed underneath the open dialog
+	let fileError = $state('');
 
 	const trimmedLength = $derived(body.trim().length);
 	const tooLong = $derived(body.length > MAX_LENGTH);
@@ -136,7 +137,7 @@
 
 		if ('error' in result) {
 			stillAttached.status = 'failed';
-			toast.error(result.error);
+			fileError = result.error;
 			return;
 		}
 		stillAttached.status = 'uploaded';
@@ -149,6 +150,9 @@
 		// cleared so picking the same file again still fires a change
 		input.value = '';
 
+		fileError = '';
+		const messages: string[] = [];
+
 		// counted rather than shown one by one, so picking 7 files gives one message, not three
 		let leftOutForCount = 0;
 
@@ -160,7 +164,7 @@
 
 			const reason = reasonFileCannotBeAdded(file, attached);
 			if (reason !== null) {
-				toast.error(reason);
+				messages.push(reason);
 				continue;
 			}
 
@@ -178,8 +182,10 @@
 		}
 
 		if (leftOutForCount > 0) {
-			toast.error(tooManyFilesMessage(leftOutForCount));
+			messages.push(tooManyFilesMessage(leftOutForCount));
 		}
+
+		fileError = messages.join(' ');
 	}
 
 	function removeAttached(id: number) {
@@ -196,6 +202,7 @@
 		attached = [];
 		body = '';
 		postError = '';
+		fileError = '';
 	}
 
 	// keys of the uploaded files, in the order they were attached (the order they'll show)
@@ -310,6 +317,9 @@
 		{/if}
 		{#if postError}
 			<div class="error">{postError}</div>
+		{/if}
+		{#if fileError}
+			<div class="error">{fileError}</div>
 		{/if}
 		<div class="footer">
 			<button

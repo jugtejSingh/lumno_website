@@ -18,26 +18,53 @@
 		flush?: boolean;
 		children: Snippet;
 	} = $props();
+
+	const titleId = $props.id();
+
+	let dialogElement = $state<HTMLDialogElement>();
+
+	$effect(() => {
+		if (!dialogElement) return;
+		const element = dialogElement;
+
+		if (open && !element.open) element.showModal();
+		// closing the element in place is what makes the browser hand focus back to the opener
+		if (!open && element.open) element.close();
+	});
+
+	$effect(() => {
+		const element = dialogElement;
+		// best effort for the parent removing the whole Dialog while it is open
+		return () => {
+			if (element?.open) element.close();
+		};
+	});
+
+	function handleCancel(event: Event) {
+		// the parent owns `open`, so stop the browser closing it behind its back
+		event.preventDefault();
+		onclose();
+	}
+
+	function handleClick(event: MouseEvent) {
+		// the backdrop belongs to the dialog element; the content fills the box, so inside clicks never hit it
+		if (event.target === event.currentTarget) onclose();
+	}
 </script>
 
-{#if open}
-	<div
-		class="overlay"
-		role="presentation"
-		onclick={(e) => {
-			if (e.target === e.currentTarget) onclose();
-		}}
-	>
-		<div
-			class="dialog"
-			class:flush
-			role="dialog"
-			aria-modal="true"
-			tabindex="-1"
-			style="--dialog-width: {width}"
-		>
+<dialog
+	bind:this={dialogElement}
+	class="dialog"
+	aria-labelledby={title ? titleId : undefined}
+	style="--dialog-width: {width}"
+	oncancel={handleCancel}
+	onclick={handleClick}
+>
+	{#if open}
+		<!-- one frame fills the box, so a click inside (or a drag between header and body) never targets the dialog itself -->
+		<div class="dialog-frame" class:flush>
 			<div class="dialog-header">
-				<div class="dialog-title">{title}</div>
+				<div class="dialog-title" id={titleId}>{title}</div>
 				<button type="button" class="dialog-close" onclick={onclose} aria-label="Close"
 					>&times;</button
 				>
@@ -46,24 +73,13 @@
 				{@render children()}
 			</div>
 		</div>
-	</div>
-{/if}
+	{/if}
+</dialog>
 
 <style>
-	.overlay {
-		position: fixed;
-		inset: 0;
-		background: rgb(53 25 14 / 0.35);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		padding: 16px;
-		box-sizing: border-box;
-		z-index: 100;
-	}
-
 	.dialog {
 		background: var(--surface-card);
+		color: inherit;
 		border: 1px solid var(--outline);
 		border-radius: var(--radius-lg);
 		box-shadow: var(--shadow-lg);
@@ -71,14 +87,31 @@
 		max-height: 90vh;
 		/* dvh so the browser's own chrome on a phone can't push the dialog off-screen */
 		max-height: 90dvh;
-		/* width comes from the prop; the overlay's padding is the gutter */
+		/* width comes from the prop; 16px each side is the gutter */
 		width: var(--dialog-width);
-		max-width: 100%;
+		max-width: calc(100% - 32px);
+		overflow: hidden;
+	}
+
+	/* [open] so the flex display never overrides the closed dialog's display: none */
+	.dialog[open] {
+		display: flex;
+		flex-direction: column;
+	}
+
+	/* the frame scrolls, so a scrollbar click targets it and not the dialog (which would read as a backdrop click) */
+	.dialog-frame {
+		flex: 1;
+		min-height: 0;
 		overflow-y: auto;
 	}
 
+	.dialog::backdrop {
+		background: rgb(53 25 14 / 0.35);
+	}
+
 	/* flush: title bar on top, the body fills the rest and its content decides what scrolls */
-	.dialog.flush {
+	.dialog-frame.flush {
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
