@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$lib/enhance';
+	import { invalidateAll } from '$app/navigation';
 	import Input from '$lib/components/utils/Input.svelte';
 	import Button from '$lib/components/utils/Button.svelte';
 	import { formatCurrency } from '$lib/format';
@@ -104,6 +105,9 @@
 					confirming = false;
 					// a timed-out refund leaves a pending row behind, so refresh either way
 					onchange();
+					// invalidateAll, not update(): update() on a failure would put this refund's error
+					// into the page's shared `form`, which other dialogs (e.g. Add charge) display.
+					await invalidateAll();
 					return;
 				}
 				if (result.type === 'success') {
@@ -114,6 +118,7 @@
 					}
 					close();
 					onchange();
+					await invalidateAll();
 				}
 			};
 		}}
