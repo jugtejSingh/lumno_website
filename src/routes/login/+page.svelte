@@ -7,6 +7,7 @@
 	import GoogleSignIn from '$lib/components/Login/GoogleSignIn.svelte';
 	import LoginForm from '$lib/components/Login/LoginForm.svelte';
 	import WhoAreYou from '$lib/components/Login/WhoAreYou.svelte';
+	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { afterNavigate, replaceState } from '$app/navigation';
 	import { enhance } from '$lib/enhance';
@@ -22,6 +23,17 @@
 	}
 
 	let mode = $state<'login' | 'register'>(initialMode());
+
+	// All forms share one `form`, so remember which tab the error belongs to.
+	let errorTab = $state<'login' | 'register'>(initialMode());
+
+	$effect(() => {
+		form;
+		errorTab = untrack(() => mode);
+	});
+
+	const loginErrorMessage = $derived(errorTab === 'login' ? form?.message : undefined);
+	const registerErrorMessage = $derived(errorTab === 'register' ? form?.message : undefined);
 
 	// Register asks "Who are you?" before showing the Google button or the sign-up form, so
 	// clients who land here by mistake don't create a practice. 'unanswered' shows the two
@@ -148,7 +160,7 @@
 
 	{#if mode === 'login'}
 		<GoogleSignIn from="login" />
-		<LoginForm message={form?.message} emailPlaceholder="you@practice.com">
+		<LoginForm message={loginErrorMessage} emailPlaceholder="you@practice.com">
 			{#snippet footer()}
 				Don't have an account?
 				<button type="button" class="link-btn" onclick={() => (mode = 'register')}>Register</button>
@@ -195,8 +207,8 @@
 					info="Shown on your community card so other practitioners know who to send your way. Add the services you offer (e.g. consultations, coaching, workshops), specialist areas (e.g. beginners, teams), the problems you help with and practical details (e.g. online, sliding scale). You can change these later in Settings."
 					placeholder="e.g. CBT, Criminal"
 				/>
-				{#if form?.message}
-					<div class="form-error">{form.message}</div>
+				{#if registerErrorMessage}
+					<div class="form-error">{registerErrorMessage}</div>
 				{/if}
 				<Button type="submit" variant="primary">Create account</Button>
 			</div>
