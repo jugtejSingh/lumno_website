@@ -193,7 +193,7 @@
 					label="Specialties (optional, comma-separated)"
 					name="tags"
 					info="Shown on your community card so other practitioners know who to send your way. Add the services you offer (e.g. consultations, coaching, workshops), specialist areas (e.g. beginners, teams), the problems you help with and practical details (e.g. online, sliding scale). You can change these later in Settings."
-					placeholder="Consultations, Coaching, Workshops, Online"
+					placeholder="e.g. CBT, Criminal"
 				/>
 				{#if form?.message}
 					<div class="form-error">{form.message}</div>

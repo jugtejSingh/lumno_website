@@ -245,9 +245,16 @@
 	function addTagOnEnter(e: KeyboardEvent) {
 		if (e.key !== 'Enter') return;
 		e.preventDefault();
-		const v = newTag.trim();
-		if (!v || specialties.includes(v)) return;
-		specialties = [...specialties, v];
+		// why: the server splits saved specialties on commas, so splitting here makes the screen match what gets saved
+		const pieces = newTag.split(',');
+		const updatedSpecialties = [...specialties];
+		for (const piece of pieces) {
+			const trimmedPiece = piece.trim();
+			if (!trimmedPiece) continue;
+			if (updatedSpecialties.includes(trimmedPiece)) continue;
+			updatedSpecialties.push(trimmedPiece);
+		}
+		specialties = updatedSpecialties;
 		newTag = '';
 	}
 
@@ -372,7 +379,7 @@
 				<div class="field-label">
 					Specialties<InfoTip
 						label="Specialties"
-						text="Tags on your community card so other practitioners know who to send your way. Add the services you offer (e.g. consultations, coaching, workshops), specialist areas (e.g. beginners, teams), the problems you help with and practical details (e.g. online, sliding scale)."
+						text="Shown on your community card so other practitioners know who to send your way. Add the services you offer (e.g. consultations, coaching, workshops), specialist areas (e.g. beginners, teams), the problems you help with and practical details (e.g. online, sliding scale)."
 					/>
 				</div>
 				<div class="tag-row">
@@ -381,7 +388,7 @@
 					{/each}
 				</div>
 				<Input
-					placeholder="Add a specialty and press enter"
+					placeholder="Add specialties and press Enter, e.g. CBT, Criminal"
 					bind:value={newTag}
 					onkeydown={addTagOnEnter}
 				/>
