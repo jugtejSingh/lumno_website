@@ -17,6 +17,7 @@
 		sessions,
 		therapistName,
 		currency,
+		timezoneNote = null,
 		onreschedule
 	}: {
 		sessions: {
@@ -30,6 +31,7 @@
 		}[];
 		therapistName: string;
 		currency: string;
+		timezoneNote?: string | null;
 		onreschedule: (appointmentId: string) => void;
 	} = $props();
 
@@ -106,6 +108,9 @@
 	};
 </script>
 
+{#if timezoneNote && sessions.length > 0}
+	<div class="timezone-note">{timezoneNote}</div>
+{/if}
 {#each sessions as s (s.id)}
 	<Card>
 		<div class="row">
@@ -114,7 +119,8 @@
 				<div class="row-title">{s.when}</div>
 				<div class="row-sub">{s.type}</div>
 				{#if s.meetLink}
-					<a class="row-meet" href={s.meetLink} target="_blank" rel="noreferrer">Join Google Meet</a>
+					<a class="row-meet" href={s.meetLink} target="_blank" rel="noreferrer">Join Google Meet</a
+					>
 				{/if}
 			</div>
 			<Badge tone={s.tone}>{s.status}</Badge>
@@ -164,6 +170,11 @@
 </ConfirmDialog>
 
 <style>
+	.timezone-note {
+		font-size: 13px;
+		color: var(--text-muted);
+	}
+
 	.row {
 		display: flex;
 		align-items: center;

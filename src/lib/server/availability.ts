@@ -1,7 +1,13 @@
 import { and, eq, gte, lt, ne, sql } from 'drizzle-orm';
 import { db, type DbOrTx } from '$lib/server/db';
 import { appointment, therapist, client } from '$lib/server/db/schema';
-import { zonedDayBounds, zonedDateToUTC, parseTimeOfDay } from '$lib/server/timezone';
+import {
+	zonedDayBounds,
+	zonedDateToUTC,
+	parseTimeOfDay,
+	getZonedDateParts
+} from '$lib/server/timezone';
+import { normalizeTimeZone } from '$lib/timeZoneOptions';
 import { listDesignedDaysForMonth } from '$lib/server/availabilitySlots';
 import { getBookingRules } from '$lib/server/settings';
 import { bookingWindowEnd } from '$lib/server/bookingWindow';
@@ -24,6 +30,7 @@ export type AvailableSlot = {
 	startTime: string; // "HH:MM", therapist's local time
 	endTime: string;
 	label: string;
+	startAt: string; // the slot's exact start as an ISO UTC string
 	// 'hybrid' means the slot itself is hybrid — the client must choose online/in_person at booking time
 	modality: 'online' | 'in_person' | 'hybrid';
 };
@@ -80,6 +87,12 @@ export async function listAvailabilityForMonth(
 	const windowEnd = bookingWindowEnd(now, timezone, bookingWindowDays);
 	const slotsByDay: Record<number, AvailableSlot[]> = {};
 
+	const therapistTimeFormat = new Intl.DateTimeFormat('en-US', {
+		timeZone: timezone,
+		hour: 'numeric',
+		minute: '2-digit'
+	});
+
 	for (let day = 1; day <= daysInMonth; day++) {
 		const design = designByDay[day];
 		if (design.slots.length === 0) continue;
@@ -122,15 +135,12 @@ export async function listAvailabilityForMonth(
 				dayAppointments.some((a) => slotStart < a.endAt && slotEnd > a.startAt);
 
 			if (!blocked) {
-				const label = new Intl.DateTimeFormat('en-US', {
-					timeZone: timezone,
-					hour: 'numeric',
-					minute: '2-digit'
-				}).format(slotStart);
+				const label = therapistTimeFormat.format(slotStart);
 				slots.push({
 					startTime: designed.startTime,
 					endTime: designed.endTime,
 					label,
+					startAt: slotStart.toISOString(),
 					modality: designed.modality
 				});
 			}
@@ -140,6 +150,103 @@ export async function listAvailabilityForMonth(
 	}
 
 	return slotsByDay;
+}
+
+async function getTherapistTimezone(therapistId: string): Promise<string> {
+	const [therapistRow] = await db
+		.select({ timezone: therapist.timezone })
+		.from(therapist)
+		.where(eq(therapist.id, therapistId));
+	return therapistRow?.timezone ?? 'Asia/Kolkata';
+}
+
+function shiftMonth(year: number, month: number, offset: number) {
+	const shifted = new Date(Date.UTC(year, month + offset, 1));
+	return { year: shifted.getUTCFullYear(), month: shifted.getUTCMonth() };
+}
+
+/**
+ * Open slots for a viewer's month, grouped by the viewer's own calendar days and labelled in
+ * the viewer's time. Availability itself is still computed in the therapist's timezone.
+ */
+export async function listOpenSlotsForViewer(
+	therapistId: string,
+	year: number,
+	month: number,
+	viewerTimezone: string,
+	ignoreAppointmentId: string | null = null
+): Promise<Record<number, AvailableSlot[]>> {
+	const therapistTimezone = await getTherapistTimezone(therapistId);
+	if (normalizeTimeZone(viewerTimezone) === normalizeTimeZone(therapistTimezone)) {
+		return listAvailabilityForMonth(therapistId, year, month, ignoreAppointmentId);
+	}
+
+	// a viewer's month can start/end in the neighbouring therapist months
+	const therapistMonths = [
+		shiftMonth(year, month, -1),
+		{ year, month },
+		shiftMonth(year, month, 1)
+	];
+	const viewerTimeFormat = new Intl.DateTimeFormat('en-US', {
+		timeZone: viewerTimezone,
+		hour: 'numeric',
+		minute: '2-digit'
+	});
+	const slotsByViewerDay: Record<number, AvailableSlot[]> = {};
+
+	for (const therapistMonth of therapistMonths) {
+		const slotsByTherapistDay = await listAvailabilityForMonth(
+			therapistId,
+			therapistMonth.year,
+			therapistMonth.month,
+			ignoreAppointmentId
+		);
+		const therapistDays = Object.keys(slotsByTherapistDay)
+			.map(Number)
+			.sort((a, b) => a - b);
+
+		for (const therapistDay of therapistDays) {
+			for (const slot of slotsByTherapistDay[therapistDay]) {
+				const slotStart = new Date(slot.startAt);
+				const viewerDate = getZonedDateParts(slotStart, viewerTimezone);
+				if (viewerDate.year !== year || viewerDate.month !== month) {
+					continue;
+				}
+				if (!slotsByViewerDay[viewerDate.day]) {
+					slotsByViewerDay[viewerDate.day] = [];
+				}
+				slotsByViewerDay[viewerDate.day].push({
+					...slot,
+					label: viewerTimeFormat.format(slotStart)
+				});
+			}
+		}
+	}
+
+	return slotsByViewerDay;
+}
+
+/**
+ * Turns a posted UTC moment into the therapist-local date + "HH:MM" start that
+ * insertAppointmentForClient matches against (availability_slot start times are stored and
+ * compared as "HH:MM"). Pure Intl conversion is enough: slot starts sit on whole minutes.
+ */
+export async function therapistSlotInputFromStartAt(therapistId: string, startAtIso: string) {
+	const startAt = new Date(startAtIso);
+	if (Number.isNaN(startAt.getTime())) {
+		return null;
+	}
+
+	const timezone = await getTherapistTimezone(therapistId);
+	const date = getZonedDateParts(startAt, timezone);
+	const startTime = new Intl.DateTimeFormat('en-GB', {
+		timeZone: timezone,
+		hour: '2-digit',
+		minute: '2-digit',
+		hourCycle: 'h23'
+	}).format(startAt);
+
+	return { year: date.year, month: date.month, day: date.day, startTime };
 }
 
 export type BookSlotResult = {

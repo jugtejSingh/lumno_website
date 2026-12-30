@@ -73,9 +73,10 @@ export function normalizeTimeZone(timeZone: string): string {
 }
 
 function currentOffsetText(timeZone: string): string {
-	const parts = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'shortOffset' }).formatToParts(
-		new Date()
-	);
+	const parts = new Intl.DateTimeFormat('en-US', {
+		timeZone,
+		timeZoneName: 'shortOffset'
+	}).formatToParts(new Date());
 	for (const part of parts) {
 		if (part.type === 'timeZoneName') {
 			return part.value;
@@ -113,4 +114,17 @@ export function timeZoneOptions(current: string): TimeZoneOption[] {
 		options.push({ value: normalizedCurrent, label: timeZoneLabel(normalizedCurrent) });
 	}
 	return options;
+}
+
+/** One-line hint for the portal when the client's timezone differs from the therapist's; otherwise null. */
+export function portalTimezoneNote(
+	displayTimezone: string,
+	therapistTimezone: string
+): string | null {
+	const timezonesDiffer =
+		normalizeTimeZone(displayTimezone) !== normalizeTimeZone(therapistTimezone);
+	if (!timezonesDiffer) {
+		return null;
+	}
+	return `Times are shown in your timezone: ${timeZoneLabel(displayTimezone)}`;
 }

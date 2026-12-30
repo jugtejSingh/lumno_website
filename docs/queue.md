@@ -4,7 +4,7 @@ Updated 2026-12-29.
 
 ## In progress
 
-- Bug #16: portal session times and booking slot times use different timezones, with no labels (planning, waiting for your approval)
+- Bug #16: portal session times and booking slot times use different timezones, with no labels (B2: slots show only the client's time + "Times are shown in your timezone" note; B2 written and reviewed; reworked: open slots become UTC moments shown on the client's own days; backend written and reviewed, no bugs; backend + frontend written and reviewed, no bugs; waiting for your review)
 
 ## Up next
 

@@ -37,16 +37,25 @@
 		in_person: 'This is an in-person day.'
 	};
 
-	const isHybrid = $derived(slots.length > 0 && slots[0].modality === 'hybrid');
+	const slotTag: Record<string, string> = {
+		online: 'Online',
+		in_person: 'In person',
+		hybrid: 'Online or in person'
+	};
+
+	const allSameModality = $derived(slots.every((slot) => slot.modality === slots[0].modality));
+	const anyHybrid = $derived(slots.some((slot) => slot.modality === 'hybrid'));
+	// Same-modality days keep the top note; mixed days tag each slot instead.
+	const showDayNote = $derived(slots.length > 0 && allSameModality && !anyHybrid);
 	let chosenModality = $state<'online' | 'in_person'>('online');
 </script>
 
 <Dialog open={day !== null} {title} {onclose}>
 	<div class="slot-list">
-		{#if slots.length > 0 && !isHybrid}
+		{#if showDayNote}
 			<div class="modality-note">{modalityNote[slots[0].modality]}</div>
 		{/if}
-		{#if isHybrid}
+		{#if anyHybrid}
 			<div class="modality-picker">
 				<span class="field-label">Online or in-person?</span>
 				<label>
@@ -73,17 +82,14 @@
 					};
 				}}
 			>
-				<input type="hidden" name="year" value={year} />
-				<input type="hidden" name="month" value={month} />
-				<input type="hidden" name="day" value={day} />
-				<input type="hidden" name="startTime" value={slot.startTime} />
-				{#if isHybrid}
+				<input type="hidden" name="startAt" value={slot.startAt} />
+				{#if slot.modality === 'hybrid'}
 					<input type="hidden" name="modality" value={chosenModality} />
 				{/if}
 				{#if rescheduleAppointmentId}
 					<input type="hidden" name="appointmentId" value={rescheduleAppointmentId} />
 				{/if}
-				<button type="submit" class="slot-btn">{slot.label}</button>
+				<button type="submit" class="slot-btn">{slot.label}{#if !allSameModality}<span class="slot-tag">{slotTag[slot.modality]}</span>{/if}</button>
 			</form>
 		{/each}
 		{#if message}
@@ -120,6 +126,13 @@
 	.slot-btn:hover {
 		background: var(--coral-100);
 		box-shadow: var(--shadow-xs);
+	}
+
+	.slot-tag {
+		font-size: 12px;
+		font-weight: 500;
+		color: var(--text-muted);
+		margin-left: 8px;
 	}
 
 	.empty {

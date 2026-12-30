@@ -1,9 +1,12 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import PortalSessionList from '$lib/components/Portal/PortalSessionList.svelte';
+	import { portalTimezoneNote } from '$lib/timeZoneOptions';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
+
+	const timezoneNote = $derived(portalTimezoneNote(data.displayTimezone, data.therapistTimezone));
 </script>
 
 <div class="portal">
@@ -25,6 +28,7 @@
 			sessions={data.sessions}
 			therapistName={data.therapistName}
 			currency={data.currency}
+			{timezoneNote}
 			onreschedule={(id) => goto(`/portal/calendar?reschedule=${id}`)}
 		/>
 		{#if data.sessions.length === 0}

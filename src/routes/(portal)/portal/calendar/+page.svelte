@@ -3,6 +3,7 @@
 	import PortalSessionList from '$lib/components/Portal/PortalSessionList.svelte';
 	import PortalMonthGrid from '$lib/components/Calendar/PortalMonthGrid.svelte';
 	import BookSlotDialog from '$lib/components/Calendar/BookSlotDialog.svelte';
+	import { portalTimezoneNote } from '$lib/timeZoneOptions';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -54,6 +55,8 @@
 			data.month === 11 ? 0 : data.month + 1
 		);
 	}
+
+	const timezoneNote = $derived(portalTimezoneNote(data.displayTimezone, data.therapistTimezone));
 </script>
 
 <div class="section">
@@ -64,6 +67,7 @@
 		sessions={data.sessions}
 		therapistName={data.therapistName}
 		currency={data.currency}
+		{timezoneNote}
 		onreschedule={setReschedule}
 	/>
 	{#if rescheduleId}
@@ -91,6 +95,10 @@
 			Your session pack is used up. Contact {data.therapistName} to buy another pack, or go ahead and
 			book a session at the regular price.
 		</div>
+	{/if}
+
+	{#if timezoneNote}
+		<div class="hint">{timezoneNote}</div>
 	{/if}
 
 	<div class="book-toolbar">

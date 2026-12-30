@@ -4,9 +4,9 @@ import type { Actions, PageServerLoad } from './$types';
 import { db } from '$lib/server/db';
 import { parseMonthParam, parseYearParam } from '$lib/server/dateParams';
 import { client as clientTable } from '$lib/server/db/schema';
-import { parseDateParts, parseTimeParts } from '$lib/server/appointments';
 import {
-	listAvailabilityForMonth,
+	listOpenSlotsForViewer,
+	therapistSlotInputFromStartAt,
 	createAppointmentForClient,
 	rescheduleAppointmentForClient
 } from '$lib/server/availability';
@@ -23,7 +23,7 @@ export const load: PageServerLoad = async (event) => {
 
 	const [portalSessions, slotsByDay, bookingNote] = await Promise.all([
 		loadPortalSessions(client.id, client.therapistId, displayTimezone),
-		listAvailabilityForMonth(client.therapistId, year, month),
+		listOpenSlotsForViewer(client.therapistId, year, month, displayTimezone, null),
 		getBookingNote(client.therapistId)
 	]);
 
@@ -40,7 +40,13 @@ export const load: PageServerLoad = async (event) => {
 
 	let openSlotsByDay = slotsByDay;
 	if (rescheduleId !== null) {
-		openSlotsByDay = await listAvailabilityForMonth(client.therapistId, year, month, rescheduleId);
+		openSlotsByDay = await listOpenSlotsForViewer(
+			client.therapistId,
+			year,
+			month,
+			displayTimezone,
+			rescheduleId
+		);
 	}
 
 	return {
@@ -95,19 +101,18 @@ export const actions: Actions = {
 		}
 
 		const formData = await event.request.formData();
-		const date = parseDateParts(formData);
-		const startTime = formData.get('startTime')?.toString() ?? '';
-		if (!date || !parseTimeParts(startTime)) {
+		const slotInput = await therapistSlotInputFromStartAt(
+			clientRow.therapistId,
+			formData.get('startAt')?.toString() ?? ''
+		);
+		if (!slotInput) {
 			return fail(400, { message: 'Pick a day and a time slot' });
 		}
 		const modalityRaw = formData.get('modality')?.toString();
 		const modality = modalityRaw === 'online' || modalityRaw === 'in_person' ? modalityRaw : undefined;
 
 		const result = await createAppointmentForClient(clientRow.therapistId, event.locals.clientId, {
-			year: date.year,
-			month: date.month,
-			day: date.day,
-			startTime,
+			...slotInput,
 			modality
 		});
 
@@ -134,12 +139,14 @@ export const actions: Actions = {
 
 		const formData = await event.request.formData();
 		const appointmentId = formData.get('appointmentId')?.toString() ?? '';
-		const date = parseDateParts(formData);
-		const startTime = formData.get('startTime')?.toString() ?? '';
 		if (!appointmentId) {
 			return fail(400, { message: rescheduleErrorMessages.not_found });
 		}
-		if (!date || !parseTimeParts(startTime)) {
+		const slotInput = await therapistSlotInputFromStartAt(
+			clientRow.therapistId,
+			formData.get('startAt')?.toString() ?? ''
+		);
+		if (!slotInput) {
 			return fail(400, { message: 'Pick a day and a time slot' });
 		}
 		const modalityRaw = formData.get('modality')?.toString();
@@ -150,10 +157,7 @@ export const actions: Actions = {
 			event.locals.clientId,
 			appointmentId,
 			{
-				year: date.year,
-				month: date.month,
-				day: date.day,
-				startTime,
+				...slotInput,
 				modality
 			}
 		);
