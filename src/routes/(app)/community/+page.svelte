@@ -19,6 +19,11 @@
 	// heart and count on the page without a reload.
 	let posts = $state<FeedPost[]>(untrack(() => structuredClone(data.posts)));
 
+	// Re-copy after the page data reloads (e.g. after posting), so new posts show up.
+	$effect(() => {
+		posts = structuredClone(data.posts);
+	});
+
 	const me = $derived({
 		name: data.user.name,
 		slug: data.therapist.slug,

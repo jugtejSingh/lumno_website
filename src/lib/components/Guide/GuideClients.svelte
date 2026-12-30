@@ -64,7 +64,6 @@
 			invoiced at this rate, and late-cancellation fees are worked out from it. Different clients
 			can have different rates.
 		</li>
-		<li><strong>Tags</strong> to group clients however suits you (for example "couples" or "sliding scale").</li>
 		<li>
 			<strong>Status</strong>:
 			<Badge tone="success">Active</Badge> for current clients,

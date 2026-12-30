@@ -30,6 +30,11 @@
 	// Posts from the load, copied into local state so likes/edits/deletes update without a reload.
 	let posts = $state<FeedPost[]>(untrack(() => structuredClone(data.posts)));
 
+	// Re-copy after the page data reloads (e.g. after posting), so new posts show up.
+	$effect(() => {
+		posts = structuredClone(data.posts);
+	});
+
 	// Sets the heart and moves the count shown on the page with it. LikeButton calls this on a
 	// tap and again on a rollback; it does the saving itself. The count only changes on the
 	// page; a reload shows the loaded count again.

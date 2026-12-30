@@ -4,6 +4,7 @@
 	import Dialog from '$lib/components/utils/Dialog.svelte';
 	import Button from '$lib/components/utils/Button.svelte';
 	import { onDestroy, tick } from 'svelte';
+	import { invalidateAll } from '$app/navigation';
 	import {
 		COMMUNITY_IMAGE_TYPES,
 		COMMUNITY_VIDEO_TYPES,
@@ -216,8 +217,8 @@
 		return keys;
 	}
 
-	// Saves the post. On success the dialog just clears and closes; the feed picks the post up
-	// on the next page load.
+	// Saves the post. On success the dialog clears and closes, then the page data reloads so the
+	// new post shows in the feed.
 	async function submit() {
 		if (!canPost) return;
 		posting = true;
@@ -232,6 +233,7 @@
 		}
 		clearComposer();
 		open = false;
+		await invalidateAll();
 	}
 
 	onDestroy(() => {

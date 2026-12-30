@@ -152,7 +152,7 @@
 	<div class="row">
 		<Input label="Name" placeholder="e.g. Sertraline prescription — Dr Rao" bind:value={name} />
 		<label class="field">
-			<span class="field-label">Tag</span>
+			<span class="field-label">Type</span>
 			<select class="field-input" bind:value={tag}>
 				{#each RESOURCE_TAGS as option (option)}
 					<option value={option}>{RESOURCE_TAG_LABELS[option]}</option>
