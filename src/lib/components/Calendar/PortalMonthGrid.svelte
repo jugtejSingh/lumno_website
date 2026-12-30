@@ -30,6 +30,17 @@
 		return slots.length > 0;
 	}
 
+	// A day can mix modalities (two therapist days); only show a specific hint when they all match.
+	function dayHint(day: number): string {
+		const slots = slotsByDay[day] ?? [];
+		const firstModality = slots[0].modality;
+		const allSame = slots.every((slot) => slot.modality === firstModality);
+		if (!allSame) {
+			return 'Book';
+		}
+		return modalityHint[firstModality] ?? 'Book';
+	}
+
 	function isToday(day: number): boolean {
 		return day === today.getDate() && month === today.getMonth() && year === today.getFullYear();
 	}
@@ -50,7 +61,7 @@
 <CalendarGrid {weeks} {isToday} canClick={isAvailable} {onDayClick} {tone}>
 	{#snippet cell(day: number)}
 		{#if isAvailable(day)}
-			<div class="cell-hint">{modalityHint[slotsByDay[day][0].modality] ?? 'Book'}</div>
+			<div class="cell-hint">{dayHint(day)}</div>
 		{/if}
 	{/snippet}
 </CalendarGrid>
