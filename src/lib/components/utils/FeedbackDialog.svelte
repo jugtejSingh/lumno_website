@@ -17,6 +17,16 @@
 	// Signed-in users send from their account email, so only visitors see the field.
 	const signedIn = $derived(page.data.signedIn === true);
 
+	// Start each visit with a blank form and no leftover error.
+	$effect(() => {
+		if (open) {
+			errorMessage = '';
+			email = '';
+			subject = '';
+			message = '';
+		}
+	});
+
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		if (sending) {
@@ -61,7 +71,7 @@
 </script>
 
 <Dialog {open} title="Feedback & issues" {onclose}>
-	<form class="feedback-form" onsubmit={submit}>
+	<form class="feedback-form" onsubmit={submit} oninput={() => (errorMessage = '')}>
 		{#if !signedIn}
 			<Input label="Your email" type="email" name="email" bind:value={email} />
 		{/if}

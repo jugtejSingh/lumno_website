@@ -10,15 +10,14 @@
 	let {
 		open,
 		clients,
-		message,
 		onclose
 	}: {
 		open: boolean;
 		clients: ClientOption[];
-		message?: string;
 		onclose: () => void;
 	} = $props();
 
+	let errorMessage = $state('');
 	let useCustomName = $state(false);
 	let customName = $state('');
 	// form draft: deliberately seeded from the initial prop value only
@@ -28,6 +27,7 @@
 	// same reset the old page-level openAddCharge() did, now keyed off the dialog opening
 	$effect(() => {
 		if (open) {
+			errorMessage = '';
 			useCustomName = false;
 			customName = '';
 			clientName = clients[0]?.name ?? '';
@@ -41,7 +41,11 @@
 		method="POST"
 		action="?/addCharge"
 		use:enhance={() => {
+			errorMessage = '';
 			return async ({ result, update }) => {
+				if (result.type === 'failure' && typeof result.data?.message === 'string') {
+					errorMessage = result.data.message;
+				}
 				if (result.type === 'success') onclose();
 				await update();
 			};
@@ -73,8 +77,8 @@
 		{/if}
 		<Input label="Amount" name="amount" placeholder="150" />
 		<Input label="Note" name="note" placeholder="e.g. late cancellation fee" />
-		{#if message}
-			<div class="form-error">{message}</div>
+		{#if errorMessage}
+			<div class="form-error">{errorMessage}</div>
 		{/if}
 		<Button type="submit" variant="primary">Add charge</Button>
 	</form>

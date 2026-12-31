@@ -11,9 +11,9 @@
 	import { formatCurrency } from '$lib/format';
 	import { goto } from '$app/navigation';
 	import { enhance } from '$lib/enhance';
-	import type { ActionData, PageData } from './$types';
+	import type { PageData } from './$types';
 
-	let { data, form }: { data: PageData; form: ActionData } = $props();
+	let { data }: { data: PageData } = $props();
 
 	let openClientId = $state<string | null>(null);
 	let addChargeOpen = $state(false);
@@ -132,12 +132,11 @@
 	</div>
 </div>
 
-<AddChargeDialog open={addChargeOpen} clients={data.clients} message={form?.message} onclose={() => (addChargeOpen = false)} />
+<AddChargeDialog open={addChargeOpen} clients={data.clients} onclose={() => (addChargeOpen = false)} />
 
 <PacksMakerDialog
 	open={packsMakerOpen}
 	clients={data.clients}
-	message={form?.message}
 	onclose={() => (packsMakerOpen = false)}
 />
 

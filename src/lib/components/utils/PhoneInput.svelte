@@ -70,6 +70,8 @@
 	const code = $derived(dialCodeOf(country));
 
 	function sync() {
+		// letters can't be part of a number; keep digits, a leading +, spaces, dashes and brackets
+		number = number.replace(/[^\d\s\-()+]/g, '');
 		value = join(code, number);
 		if (oninput) {
 			oninput();
@@ -100,6 +102,7 @@
 			class="field-input number"
 			class:has-error={Boolean(error)}
 			type="tel"
+			inputmode="tel"
 			aria-label="Phone number"
 			aria-invalid={Boolean(error)}
 			autocomplete="tel-national"

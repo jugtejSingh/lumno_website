@@ -6,17 +6,22 @@ import { isValidEmail } from '$lib/isValidEmail';
 
 const SUPPORT_EMAIL = 'support@lumno.in';
 
-function readField(body: Record<string, unknown>, name: string, maxLength: number): string {
+function readField(
+	body: Record<string, unknown>,
+	name: string,
+	label: string,
+	maxLength: number
+): string {
 	const value = body[name];
 	if (typeof value !== 'string') {
-		error(400, `${name} is required`);
+		error(400, `${label} is required`);
 	}
 	const trimmed = value.trim();
 	if (trimmed.length === 0) {
-		error(400, `${name} is required`);
+		error(400, `${label} is required`);
 	}
 	if (trimmed.length > maxLength) {
-		error(400, `${name} must be at most ${maxLength} characters`);
+		error(400, `${label} must be at most ${maxLength} characters`);
 	}
 	return trimmed;
 }
@@ -39,13 +44,13 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 	if (locals.user) {
 		email = locals.user.email;
 	} else {
-		email = readField(body, 'email', 254);
+		email = readField(body, 'email', 'Your email', 254);
 		if (!isValidEmail(email)) {
-			error(400, 'email is not a valid email address');
+			error(400, 'Please enter a valid email address.');
 		}
 	}
-	const subject = readField(body, 'subject', 200);
-	const message = readField(body, 'message', 5000);
+	const subject = readField(body, 'subject', 'Subject', 200);
+	const message = readField(body, 'message', 'Message', 5000);
 
 	const { success } = await feedbackRatelimit.limit(getClientAddress());
 	if (!success) {

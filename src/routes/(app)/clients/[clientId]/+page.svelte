@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import Avatar from '$lib/components/utils/Avatar.svelte';
 	import Badge from '$lib/components/utils/Badge.svelte';
@@ -24,6 +25,14 @@
 
 	type Tab = 'info' | 'sessions' | 'payments' | 'notes' | 'resources';
 	let tab = $state<Tab>('info');
+
+	// the banner shows the latest form result until the tab changes; then that result is dismissed
+	let dismissedForm = $state<ActionData | null>(null);
+	$effect(() => {
+		tab;
+		dismissedForm = untrack(() => form);
+	});
+	const bannerForm = $derived(form === dismissedForm ? null : form);
 
 	// edit-form drafts, reset whenever the client we're viewing changes (sidebar
 	// navigation keeps this component mounted, it just gets new `data`)
@@ -125,15 +134,15 @@
 			</div>
 		</div>
 
-		{#if form?.inviteUrl}
-			<div class="banner" class:form-error={Boolean(form.message)}>
-				{#if form.message}
-					<div>{form.message}</div>
+		{#if bannerForm?.inviteUrl}
+			<div class="banner" class:form-error={Boolean(bannerForm.message)}>
+				{#if bannerForm.message}
+					<div>{bannerForm.message}</div>
 				{/if}
-				Invite link: <code>{form.inviteUrl}</code>
+				Invite link: <code>{bannerForm.inviteUrl}</code>
 			</div>
-		{:else if form?.message}
-			<div class="banner form-error">{form.message}</div>
+		{:else if bannerForm?.message}
+			<div class="banner form-error">{bannerForm.message}</div>
 		{/if}
 
 		<div class="tabs">

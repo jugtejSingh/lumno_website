@@ -22,6 +22,15 @@
 	// reset to the stored slot whenever the page data reloads
 	$effect(() => {
 		edit = { startTime: slot.startTime, endTime: slot.endTime, modality: slot.modality };
+		error = '';
+	});
+
+	// editing the row again dismisses the old error; this only re-runs when an edit field changes
+	$effect(() => {
+		edit.startTime;
+		edit.endTime;
+		edit.modality;
+		error = '';
 	});
 
 	const changed = $derived(

@@ -10,6 +10,7 @@
 	import type { ClientFieldValues } from '$lib/types/clientFields';
 	import { formatCurrency } from '$lib/format';
 	import ConfirmDialog from '$lib/components/utils/ConfirmDialog.svelte';
+	import { untrack } from 'svelte';
 	import { applyAction } from '$app/forms';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$lib/enhance';
@@ -58,7 +59,22 @@
 	let newRate = $state('');
 	let newCustomFields = $state<ClientFieldValues>({});
 
+	// field errors of the Add dialog, kept locally so they can be cleared when the user fixes them
+	let addFieldErrors = $state<Record<string, string>>({});
+
+	// typing in the name field dismisses its error
+	$effect(() => {
+		newName;
+		untrack(() => {
+			if (addFieldErrors.name) {
+				const { name: _dismissed, ...otherErrors } = addFieldErrors;
+				addFieldErrors = otherErrors;
+			}
+		});
+	});
+
 	function openAdd() {
+		addFieldErrors = {};
 		newName = '';
 		newEmail = '';
 		newRate = '';
@@ -181,7 +197,9 @@
 		method="POST"
 		action="?/add"
 		use:enhance={() => {
+			addFieldErrors = {};
 			return async ({ result, update }) => {
+				if (result.type === 'failure') addFieldErrors = result.data?.fieldErrors ?? {};
 				if (result.type === 'success') addOpen = false;
 				await update();
 			};
@@ -197,7 +215,7 @@
 			bind:rate={newRate}
 			bind:customFields={newCustomFields}
 			fieldHeadings={data.fieldHeadings}
-			errors={form?.fieldErrors ?? {}}
+			errors={addFieldErrors}
 		/>
 		{#if form?.message}
 			<div class="form-error">{form.message}</div>

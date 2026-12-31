@@ -258,8 +258,21 @@
 		newTag = '';
 	}
 
+	// fields edited since the last submit; their old error no longer applies
+	let editedFields = $state<string[]>([]);
+
+	function rememberEditedField(event: Event) {
+		const target = event.target as HTMLInputElement;
+		if (target.name) {
+			editedFields.push(target.name);
+		}
+	}
+
 	// the message from fail() when it belongs to this field, otherwise nothing
 	function errorFor(field: string): string {
+		if (editedFields.includes(field)) {
+			return '';
+		}
 		// only some actions' fail() carries a field, so check it's there first
 		if (form && 'field' in form && form.field === field && form.message) {
 			return form.message;
@@ -293,7 +306,9 @@
 	method="POST"
 	action="?/save"
 	enctype="multipart/form-data"
+	oninput={rememberEditedField}
 	use:enhance={({ action }) => {
+		editedFields = [];
 		// the Disconnect button posts to ?/disconnectRazorpay via formaction — same
 		// form, different action, so "Saved" must not flash for it
 		const isSave = action.search === '?/save';

@@ -10,14 +10,14 @@
 	let {
 		open,
 		clients,
-		message,
 		onclose
 	}: {
 		open: boolean;
 		clients: ClientOption[];
-		message?: string;
 		onclose: () => void;
 	} = $props();
+
+	let errorMessage = $state('');
 
 	// form draft: deliberately seeded from the initial prop value only
 	let clientName = $state(untrack(() => clients[0]?.name ?? ''));
@@ -25,6 +25,7 @@
 
 	$effect(() => {
 		if (open) {
+			errorMessage = '';
 			clientName = clients[0]?.name ?? '';
 		}
 	});
@@ -36,7 +37,11 @@
 		method="POST"
 		action="?/createPack"
 		use:enhance={() => {
+			errorMessage = '';
 			return async ({ result, update }) => {
+				if (result.type === 'failure' && typeof result.data?.message === 'string') {
+					errorMessage = result.data.message;
+				}
 				if (result.type === 'success') onclose();
 				await update();
 			};
@@ -50,8 +55,8 @@
 			<input type="checkbox" name="paid" />
 			<span>Already paid</span>
 		</label>
-		{#if message}
-			<div class="form-error">{message}</div>
+		{#if errorMessage}
+			<div class="form-error">{errorMessage}</div>
 		{/if}
 		<Button type="submit" variant="primary">Add pack</Button>
 	</form>

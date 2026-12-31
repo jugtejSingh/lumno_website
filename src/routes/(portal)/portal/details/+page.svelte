@@ -5,6 +5,7 @@
 	import Badge from '$lib/components/utils/Badge.svelte';
 	import ClientProfileFields from '$lib/components/Clients/ClientProfileFields.svelte';
 	import PhoneVerification from '$lib/components/Clients/PhoneVerification.svelte';
+	import { parsePhone } from '$lib/phone';
 	import { timeZoneLabel } from '$lib/timeZoneOptions';
 	import { enhance } from '$lib/enhance';
 	import { toast } from 'svelte-sonner';
@@ -21,7 +22,11 @@
 
 	// The fields are seeded once from the load data, so the form must not be reset
 	// after a save: a reset blanks them and the next Save would send the blanks.
+	// set once the phone is edited after a failed save, so the old error stops showing
+	let phoneErrorDismissed = $state(false);
+
 	const keepFieldsAfterSave: SubmitFunction = () => {
+		phoneErrorDismissed = false;
 		return async ({ update, result }) => {
 			await update({ reset: false });
 			if (result.type === 'success') {
@@ -43,14 +48,14 @@
 	<div class="section-title">Your details</div>
 	<Card>
 		<form class="details-form" method="POST" action="?/saveDetails" use:enhance={keepFieldsAfterSave}>
-			<PhoneInput name="phone" bind:value={phone} />
+			<PhoneInput name="phone" bind:value={phone} oninput={() => (phoneErrorDismissed = true)} />
 			<div class="hint">
 				Optional. Add and verify a WhatsApp number and your reminders come there instead of email.
 			</div>
-			{#if phone && phone !== data.clientPhone && phone !== data.pendingPhone}
+			{#if phone && !('error' in parsePhone(phone)) && phone !== data.clientPhone && phone !== data.pendingPhone}
 				<div class="hint">Save to verify this number on WhatsApp.</div>
 			{/if}
-			{#if form && 'message' in form && form.message}
+			{#if form && 'message' in form && form.message && !phoneErrorDismissed}
 				<div class="form-error">{form.message}</div>
 			{/if}
 			<label class="field">
