@@ -2,7 +2,10 @@
 	import Card from '$lib/components/utils/Card.svelte';
 	import Button from '$lib/components/utils/Button.svelte';
 	import AnswerList from '$lib/components/Intake/AnswerList.svelte';
+	import ConfirmDialog from '$lib/components/utils/ConfirmDialog.svelte';
 	import { enhance } from '$lib/enhance';
+	import { applyAction } from '$app/forms';
+	import type { SubmitFunction } from '@sveltejs/kit';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -14,6 +17,26 @@
 	);
 
 	let confirmingDelete = $state(false);
+	let deleting = $state(false);
+	let deleteError = $state('');
+
+	const submitDelete: SubmitFunction = () => {
+		deleting = true;
+		deleteError = '';
+		return async ({ result }) => {
+			if (result.type === 'redirect') {
+				await applyAction(result);
+			} else {
+				deleting = false;
+				deleteError = "Couldn't delete this response. Please try again.";
+			}
+		};
+	};
+
+	function closeDeleteDialog() {
+		confirmingDelete = false;
+		deleteError = '';
+	}
 </script>
 
 <svelte:head>
@@ -58,19 +81,23 @@
 	</Card>
 
 	<div class="delete">
-		{#if confirmingDelete}
-			<form method="POST" action="?/delete" class="confirm" use:enhance>
-				<span class="helper">Delete this response for good?</span>
-				<Button type="submit" variant="secondary" size="sm">Yes, delete</Button>
-				<Button variant="secondary" size="sm" onclick={() => (confirmingDelete = false)}>Cancel</Button>
-			</form>
-		{:else}
-			<Button variant="secondary" size="sm" onclick={() => (confirmingDelete = true)}>
-				Delete response
-			</Button>
-		{/if}
+		<Button variant="secondary" size="sm" onclick={() => (confirmingDelete = true)}>
+			Delete response
+		</Button>
 	</div>
 </div>
+
+<ConfirmDialog
+	open={confirmingDelete}
+	title="Delete response"
+	action="?/delete"
+	submit={submitDelete}
+	busy={deleting}
+	error={deleteError}
+	onclose={closeDeleteDialog}
+>
+	Delete this response for good? This can't be undone.
+</ConfirmDialog>
 
 <style>
 	.page {
@@ -136,16 +163,5 @@
 		border: 1px solid var(--border-subtle);
 		border-radius: var(--radius-sm);
 		padding: 8px 10px;
-	}
-
-	.confirm {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		flex-wrap: wrap;
-	}
-
-	.confirm .helper {
-		margin-top: 0;
 	}
 </style>

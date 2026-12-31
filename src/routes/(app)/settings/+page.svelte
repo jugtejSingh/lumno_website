@@ -16,6 +16,9 @@
 	import { BOOKING_WINDOW_CHOICES } from '$lib/bookingSchedule';
 	import { missingCommunityFields } from '$lib/community';
 	import { invalidateAll } from '$app/navigation';
+	import { applyAction } from '$app/forms';
+	import type { SubmitFunction } from '@sveltejs/kit';
+	import ConfirmDialog from '$lib/components/utils/ConfirmDialog.svelte';
 	import { toast } from 'svelte-sonner';
 	import type { PageData, ActionData } from './$types';
 
@@ -171,6 +174,28 @@
 	let showConnectPrompt = $state(false);
 	// disconnecting stops portal payments for every client, so it takes two clicks
 	let confirmDisconnect = $state(false);
+	let disconnecting = $state(false);
+	let disconnectError = $state('');
+
+	const submitDisconnect: SubmitFunction = () => {
+		disconnecting = true;
+		disconnectError = '';
+		return async ({ result }) => {
+			if (result.type === 'redirect') {
+				confirmDisconnect = false;
+				disconnecting = false;
+				await applyAction(result);
+			} else {
+				disconnecting = false;
+				disconnectError = "Couldn't disconnect Razorpay. Please try again.";
+			}
+		};
+	};
+
+	function closeDisconnectDialog() {
+		confirmDisconnect = false;
+		disconnectError = '';
+	}
 
 	// ---- Razorpay connection ----
 	const rzp = $derived(data.razorpay);
@@ -661,24 +686,12 @@
 							>Reconnect</Button
 						>
 					{/if}
-					{#if !confirmDisconnect && (rzp.health === 'connected' || rzp.health === 'expiring')}
+					{#if (rzp.health === 'connected' || rzp.health === 'expiring')}
 						<Button variant="secondary" size="sm" onclick={() => (confirmDisconnect = true)}>
 							Disconnect
 						</Button>
 					{/if}
 				</div>
-				{#if confirmDisconnect}
-					<div class="rzp-connect">
-						<span>
-							Disconnect Razorpay? Clients won't be able to pay invoices in the portal until you
-							connect again. Payments already taken are unaffected.
-						</span>
-						<Button type="submit" formaction="?/disconnectRazorpay" variant="secondary" size="sm">
-							Yes, disconnect
-						</Button>
-						<Button size="sm" onclick={() => (confirmDisconnect = false)}>Keep connected</Button>
-					</div>
-				{/if}
 			{/if}
 
 			<Switch
@@ -898,6 +911,22 @@
 		</div>
 	{/if}
 </form>
+
+<ConfirmDialog
+	open={confirmDisconnect}
+	title="Disconnect Razorpay"
+	action="?/disconnectRazorpay"
+	submit={submitDisconnect}
+	busy={disconnecting}
+	error={disconnectError}
+	confirmLabel="Disconnect"
+	busyLabel="Disconnecting…"
+	cancelLabel="Keep connected"
+	onclose={closeDisconnectDialog}
+>
+	Clients won't be able to pay invoices in the portal until you connect again. Payments already
+	taken are unaffected.
+</ConfirmDialog>
 
 <div class="outreach">
 	<OutreachSettings token={data.outreach.token} expiresAt={data.outreach.expiresAt} />

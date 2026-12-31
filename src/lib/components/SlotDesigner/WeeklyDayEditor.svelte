@@ -1,10 +1,11 @@
 <script lang="ts">
 	import WeeklySlotRow from './WeeklySlotRow.svelte';
+	import SlotRow from './SlotRow.svelte';
 	import HolidayToggle from './HolidayToggle.svelte';
 	import MaxSessionsInput from './MaxSessionsInput.svelte';
 	import { nextSlot } from './nextSlot';
 	import { postSlotAction } from './slotActions';
-	import type { WeeklyDay } from '$lib/types/slots';
+	import type { DesignedSlot, WeeklyDay } from '$lib/types/slots';
 
 	// One weekday of the weekly template, as stored. Every control saves straight away through
 	// its own action; the page data reloads after each, which refreshes `day`.
@@ -30,6 +31,14 @@
 	});
 
 	let error = $state('');
+	// an unsaved new slot, used when the day has no room left for a ready-made one
+	let draftSlot = $state<DesignedSlot | null>(null);
+
+	// this component is reused when another weekday is picked, so drop the draft
+	$effect(() => {
+		weekday;
+		draftSlot = null;
+	});
 
 	async function run(action: string, fields: Record<string, string | string[]>) {
 		error = '';
@@ -37,10 +46,33 @@
 		if (!result.ok) {
 			error = result.message;
 		}
+		return result.ok;
+	}
+
+	async function saveDraft() {
+		if (draftSlot === null) {
+			return;
+		}
+		const saved = await run('addSlot', {
+			weekday: String(weekday),
+			startTime: draftSlot.startTime,
+			endTime: draftSlot.endTime,
+			modality: draftSlot.modality
+		});
+		if (saved) {
+			draftSlot = null;
+		}
 	}
 
 	function addSlot() {
+		if (draftSlot !== null) {
+			return;
+		}
 		const slot = nextSlot(day.slots);
+		if (slot.startTime === '' || slot.endTime === '') {
+			draftSlot = slot;
+			return;
+		}
 		run('addSlot', {
 			weekday: String(weekday),
 			startTime: slot.startTime,
@@ -109,7 +141,12 @@
 		{#each day.slots as slot (slot.id)}
 			<WeeklySlotRow {slot} {weekday} {clients} />
 		{/each}
-		{#if day.slots.length === 0}
+		{#if draftSlot !== null}
+			<SlotRow bind:slot={draftSlot} onremove={() => (draftSlot = null)}>
+				<button type="button" class="save-btn" onclick={saveDraft}>Save</button>
+			</SlotRow>
+		{/if}
+		{#if day.slots.length === 0 && draftSlot === null}
 			<div class="empty">No slots — clients can’t book this day.</div>
 		{/if}
 		<button type="button" class="add-btn" onclick={addSlot}>+ Add slot</button>
@@ -219,6 +256,19 @@
 
 	.add-btn:hover {
 		background: var(--coral-100);
+	}
+
+	.save-btn {
+		padding: 5px 12px;
+		border: 1px solid var(--outline);
+		border-radius: var(--radius-pill);
+		background: var(--citrus-400);
+		font-family: var(--font-mono);
+		font-size: 11.5px;
+		font-weight: 700;
+		text-transform: uppercase;
+		color: var(--text-primary);
+		cursor: pointer;
 	}
 
 	.day-tools {

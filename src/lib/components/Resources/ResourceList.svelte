@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
 	import Tag from '$lib/components/utils/Tag.svelte';
-	import { postResourceAction } from '$lib/resourceActionClient';
+	import ConfirmDialog from '$lib/components/utils/ConfirmDialog.svelte';
+	import type { SubmitFunction } from '@sveltejs/kit';
 	import { RESOURCE_TAG_LABELS, type ResourceRow, type ResourceUploader } from '$lib/types/resources';
 
 	// viewer: who is looking. Delete only shows on rows they uploaded — the server
@@ -18,7 +19,11 @@
 		ondeleted: () => void;
 	} = $props();
 
-	let deletingId = $state<string | null>(null);
+	const DELETE_FALLBACK_ERROR = "Couldn't delete this resource. Please try again.";
+
+	let resourceToDelete = $state<ResourceRow | null>(null);
+	let deleting = $state(false);
+	let deleteError = $state('');
 
 	function formatDate(value: Date | string): string {
 		// Date from a page load, ISO string from the JSON endpoint
@@ -39,23 +44,32 @@
 		return 'Added by client';
 	}
 
-	async function remove(resource: ResourceRow) {
-		if (!confirm(`Delete "${resource.name}"? This cannot be undone.`)) {
-			return;
-		}
-		const fields: Record<string, string> = { resourceId: resource.id };
-		if (clientId) {
-			fields.clientId = clientId;
-		}
-		deletingId = resource.id;
-		const result = await postResourceAction('deleteResource', fields);
-		deletingId = null;
-		if (!result.ok) {
-			toast.error(result.message);
-			return;
-		}
-		toast.success('Resource deleted');
-		ondeleted();
+	const submitDelete: SubmitFunction = () => {
+		deleting = true;
+		deleteError = '';
+		// no update(): the parent refreshes the list through ondeleted
+		return async ({ result }) => {
+			deleting = false;
+			if (result.type === 'success') {
+				resourceToDelete = null;
+				toast.success('Resource deleted');
+				ondeleted();
+			} else if (result.type === 'failure') {
+				const message = result.data?.resourceMessage;
+				if (typeof message === 'string') {
+					deleteError = message;
+				} else {
+					deleteError = DELETE_FALLBACK_ERROR;
+				}
+			} else {
+				deleteError = DELETE_FALLBACK_ERROR;
+			}
+		};
+	};
+
+	function closeDeleteDialog() {
+		resourceToDelete = null;
+		deleteError = '';
 	}
 </script>
 
@@ -80,8 +94,7 @@
 					<button
 						type="button"
 						class="delete"
-						disabled={deletingId === resource.id}
-						onclick={() => remove(resource)}
+						onclick={() => (resourceToDelete = resource)}
 					>
 						Delete
 					</button>
@@ -89,6 +102,24 @@
 			</li>
 		{/each}
 	</ul>
+{/if}
+
+{#if resourceToDelete}
+	<ConfirmDialog
+		open={true}
+		title="Delete resource"
+		action="?/deleteResource"
+		submit={submitDelete}
+		busy={deleting}
+		error={deleteError}
+		onclose={closeDeleteDialog}
+	>
+		<input type="hidden" name="resourceId" value={resourceToDelete.id} />
+		{#if clientId}
+			<input type="hidden" name="clientId" value={clientId} />
+		{/if}
+		Delete "<strong>{resourceToDelete.name}</strong>"? This can't be undone.
+	</ConfirmDialog>
 {/if}
 
 <style>

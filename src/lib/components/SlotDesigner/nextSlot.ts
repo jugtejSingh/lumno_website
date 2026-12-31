@@ -9,7 +9,7 @@ function addMinutes(time: string, minutes: number): string {
 	return `${nextHour}:${nextMinute}`;
 }
 
-/** A new slot starts where the latest one ends, an hour long, same type. */
+/** A new slot starts where the latest one ends, an hour long, same type; blank times if the day has no time left. */
 export function nextSlot(slots: DesignedSlot[]): DesignedSlot {
 	let startTime = '09:00';
 	let modality: DesignedSlot['modality'] = 'online';
@@ -18,6 +18,10 @@ export function nextSlot(slots: DesignedSlot[]): DesignedSlot {
 			startTime = slot.endTime;
 			modality = slot.modality;
 		}
+	}
+	// the latest slot already ends at 23:59, so there is no room for another
+	if (startTime === '23:59') {
+		return { startTime: '', endTime: '', modality };
 	}
 	return { startTime, endTime: addMinutes(startTime, 60), modality };
 }
