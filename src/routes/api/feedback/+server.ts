@@ -27,7 +27,7 @@ function readField(
 }
 
 // Feedback and issue reports, open to logged-in and logged-out users alike.
-// Validation runs before the limiter so a typo doesn't burn the day's one send.
+// Validation runs before the limiter so a typo doesn't burn one of the day's sends.
 export const POST: RequestHandler = async ({ request, getClientAddress, locals }) => {
 	let body: Record<string, unknown>;
 	try {
@@ -52,9 +52,10 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 	const subject = readField(body, 'subject', 'Subject', 200);
 	const message = readField(body, 'message', 'Message', 5000);
 
-	const { success } = await feedbackRatelimit.limit(getClientAddress());
+	const clientAddress = getClientAddress();
+	const { success } = await feedbackRatelimit.limit(clientAddress);
 	if (!success) {
-		error(429, 'You can only send feedback once a day. Please try again tomorrow.');
+		error(429, "You've sent the most feedback allowed for today. Please try again tomorrow.");
 	}
 
 	// The typed email is unverified; the session tells us who actually sent it.
@@ -71,12 +72,24 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 		<p style="margin:0;white-space:pre-wrap;">${escapeHtml(message)}</p>`;
 	const text = `From: ${email}\nAccount: ${accountLine}\n\n${message}`;
 
-	await sendEmail(
-		SUPPORT_EMAIL,
-		`Feedback: ${subject}`,
-		wrapEmail({ heading: subject, bodyHtml }),
-		{ text, replyTo: email }
-	);
+	let sendFailed = false;
+	try {
+		await sendEmail(
+			SUPPORT_EMAIL,
+			`Feedback: ${subject}`,
+			wrapEmail({ heading: subject, bodyHtml }),
+			{ text, replyTo: email }
+		);
+	} catch (sendError) {
+		console.error('Feedback email failed to send:', sendError);
+		sendFailed = true;
+	}
+
+	if (sendFailed) {
+		// Give the used slot back so the user can retry.
+		await feedbackRatelimit.resetUsedTokens(clientAddress);
+		error(502, "We couldn't send your feedback. Please try again.");
+	}
 
 	return json({ ok: true });
 };

@@ -19,10 +19,10 @@ export const ratelimit = new Ratelimit({
 	prefix: 'ratelimit'
 });
 
-// One feedback/issue email per IP per day — it lands in a human inbox.
+// Three feedback/issue emails per IP per day (people in one office share an IP) — they land in a human inbox.
 export const feedbackRatelimit = new Ratelimit({
 	redis,
-	limiter: Ratelimit.fixedWindow(1, '1 d'),
+	limiter: Ratelimit.fixedWindow(3, '1 d'),
 	prefix: 'ratelimit:feedback'
 });
 

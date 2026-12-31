@@ -45,12 +45,12 @@ Seen happening, or certain from the code.
     - Weekly slot row: error stays after the row resets (`WeeklySlotRow.svelte`).
     - Portal phone: asks for the country code when one is already picked, accepts letters, shows the "verify on WhatsApp" hint for an invalid number, and stays after a fix.~~ **Fixed 2026-12-31:** each dialog/form keeps its own error and clears it on edit, reopen or tab change (Payments, Feedback, Add client, client detail, Settings, weekly slot row, portal phone); feedback errors use field labels; phone input drops letters; WhatsApp hint only for a valid number.
 22. ~~**"+ Add slot" breaks after an 11:59 PM slot.** (was #38) The new slot defaults to 11:59–11:59 and fails "must end after it starts" (`SlotDesigner/nextSlot.ts`).~~ **Fixed 2026-12-31:** when the day is full, "+ Add slot" adds an empty slot with blank times instead of 11:59–11:59; the weekly template gets an unsaved row with Save and ×.
-23. **Deletes and disconnects don't use ConfirmDialog.** (was #29, #30, #64)
+23. ~~**Deletes and disconnects don't use ConfirmDialog.** (was #29, #30, #64)
     - Resource delete uses a native `confirm()` (`Resources/ResourceList.svelte:43`).
     - Intake response delete uses an inline "Yes, delete / Cancel" row (`/intake/[responseId]`).
-    - Google disconnect uses a yellow button and shows its error as a toast behind the modal; Razorpay disconnect uses an inline confirm.
-24. **Razorpay disconnect confirm stays open after disconnecting.** (was #53) `confirmDisconnect` (`settings/+page.svelte:173`) is never reset.
-25. **Feedback spends its 1-per-day-per-IP limit before sending.** (was #81) `api/feedback/+server.ts:50-74`. If Resend fails, the user can't retry until tomorrow, and a shared office IP gets one feedback a day in total.
+    - Google disconnect uses a yellow button and shows its error as a toast behind the modal; Razorpay disconnect uses an inline confirm.~~ **Fixed 2026-12-31:** intake response delete, resource delete and Razorpay disconnect now use ConfirmDialog (red button and errors inside the modal). Google disconnect was already removed in #5.
+24. ~~**Razorpay disconnect confirm stays open after disconnecting.** (was #53) `confirmDisconnect` (`settings/+page.svelte:173`) is never reset.~~ **Fixed 2026-12-31:** the disconnect dialog closes once Razorpay is disconnected (done with #23).
+25. ~~**Feedback spends its 1-per-day-per-IP limit before sending.** (was #81) `api/feedback/+server.ts:50-74`. If Resend fails, the user can't retry until tomorrow, and a shared office IP gets one feedback a day in total.~~ **Fixed 2026-12-31:** a failed send gives the slot back (`resetUsedTokens`) and shows "We couldn't send your feedback. Please try again."; limit raised to 3 a day per IP.
 26. **JSON endpoints answer an expired session with a 302 to `/login`.** (was #82) `hooks.server.ts:127-128`. A `fetch()` caller gets HTML and the JSON parse fails, instead of a 401.
 27. **No length limits on Name, Bio, Location, Specialties or Bank details,** on the client or the server. (was #56) A 2000-character name overflows the community feed.
 28. **Avatar initials break.** (was #55) A trailing space shows "JUNDEFINED", and a name ending in an emoji shows a broken character (`utils/Avatar.svelte` `initials()`).

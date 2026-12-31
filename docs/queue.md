@@ -4,9 +4,10 @@ Updated 2026-12-31.
 
 ## In progress
 
-- Bug #23 (+ #24): deletes and disconnects move to ConfirmDialog (approved: all three in one go; resource delete uses the dialog's form; Razorpay dialog closes after disconnect = #24; written and reviewed; waiting for your review)
 
 ## Up next
+
+- #25 review notes (you decide): SECURITY: `resetUsedTokens` wipes all of an IP's sends for the day, and a logged-out user can make the send fail on purpose (e.g. an email like `a<b@c.d` passes our check but Resend rejects it), so they can send unlimited feedback; it also scans the whole Redis database on every reset. Suggested fix: `feedbackRatelimit.limit(clientAddress, { rate: -1 })` gives back only the one failed send. Nit: if Redis is down during the give-back, the user sees a generic 500 instead of the friendly message
 
 - #23 review notes (you decide): prettier wants the redundant parens removed in the settings Disconnect `{#if}` and the ResourceList Delete button on one line (all three files already failed prettier before); the settings form's "Disconnect posts via formaction" comment and `isSave` check are now dead; focus return after the resource dialog closes not checked
 
@@ -19,6 +20,10 @@ Updated 2026-12-31.
 - #19 review notes (you decide): if the reload right after posting fails (network drops), the error page shows even though the post saved; the `untrack(...)` first copy of posts is now redundant (copied twice on load, harmless)
 
 ## Done
+
+- Bug #25 fixed: a failed feedback send can be retried; limit is 3 a day per IP
+
+- Bugs #23 and #24 fixed: intake, resource and Razorpay confirms use ConfirmDialog; disconnect dialog closes after disconnecting
 
 - Bug #22 fixed: "+ Add slot" after an 11:59 PM slot adds an empty slot instead of a broken one
 
