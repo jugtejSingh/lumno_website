@@ -1,11 +1,14 @@
 # Work queue
 
-Updated 2026-12-31.
+Updated 2027-01-01.
 
 ## In progress
 
+- Client Info tab Edit button: text view by default, Edit opens the form with Save/Cancel (approved: option A, inline in the page; box "Your details" with rate + custom fields; Edit in top row; box also shows name, email, status; written and reviewed; waiting for your review)
 
 ## Up next
+
+- Client Info Edit button review notes (you decide): FIXED 1 and 2 (stale field error and red banner now clear on Cancel). Still open: the form block needs re-indenting (run prettier); keyboard focus drops to the top of the page after Edit/Cancel
 
 - #25 review notes (you decide): SECURITY: `resetUsedTokens` wipes all of an IP's sends for the day, and a logged-out user can make the send fail on purpose (e.g. an email like `a<b@c.d` passes our check but Resend rejects it), so they can send unlimited feedback; it also scans the whole Redis database on every reset. Suggested fix: `feedbackRatelimit.limit(clientAddress, { rate: -1 })` gives back only the one failed send. Nit: if Redis is down during the give-back, the user sees a generic 500 instead of the friendly message
 
@@ -20,6 +23,8 @@ Updated 2026-12-31.
 - #19 review notes (you decide): if the reload right after posting fails (network drops), the error page shows even though the post saved; the `untrack(...)` first copy of posts is now redundant (copied twice on load, harmless)
 
 ## Done
+
+- Dropped: quiet fields (option D, fields look like text until hover/click) built for the client Info tab, then reverted — not liked
 
 - Bug #25 fixed: a failed feedback send can be retried; limit is 3 a day per IP
 

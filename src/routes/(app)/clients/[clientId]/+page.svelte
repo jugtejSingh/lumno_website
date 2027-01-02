@@ -45,6 +45,8 @@
 	// svelte-ignore state_referenced_locally
 	let editStatus = $state(data.client.status);
 
+	let editingInfo = $state(false);
+
 	let paymentTotals = $state({ owed: 0, paidThisMonth: 0, paidThisYear: 0 });
 	let historyList: { refresh: () => void } | undefined = $state();
 
@@ -56,12 +58,45 @@
 		editStatus = data.client.status;
 	}
 
+	function startEditingInfo() {
+		syncDraftsFromData();
+		editingInfo = true;
+	}
+
+	function cancelEditingInfo() {
+		syncDraftsFromData();
+		editingInfo = false;
+		// hide the last save's banner and field errors, same as changing tab
+		dismissedForm = form;
+	}
+
+	const EMPTY_VALUE = '—';
+
+	// text to show for a saved value, or a dash when it is empty
+	function valueOrDash(value: string | null | undefined): string {
+		if (value === null || value === undefined) {
+			return EMPTY_VALUE;
+		}
+		if (value.trim() === '') {
+			return EMPTY_VALUE;
+		}
+		return value;
+	}
+
+	function rateText(): string {
+		if (data.client.rate === null) {
+			return EMPTY_VALUE;
+		}
+		return `${formatCurrency(data.client.rate, data.currency)} / session`;
+	}
+
 	// svelte-ignore state_referenced_locally
 	let lastClientId = data.client.id;
 	$effect(() => {
 		if (data.client.id === lastClientId) return;
 		lastClientId = data.client.id;
 		syncDraftsFromData();
+		editingInfo = false;
 		tab = 'info';
 		paymentTotals = { owed: 0, paidThisMonth: 0, paidThisYear: 0 };
 	});
@@ -166,6 +201,9 @@
 		<div class="tab-panel">
 			{#if tab === 'info'}
 				<div class="info-actions">
+					{#if !editingInfo}
+						<Button variant="secondary" size="sm" onclick={startEditingInfo}>Edit</Button>
+					{/if}
 					{#if !data.client.userId}
 						<form method="POST" action="?/resendInvite" use:enhance>
 							<Button type="submit" variant="secondary" size="sm">
@@ -185,6 +223,28 @@
 					country={data.client.country}
 				/>
 
+				{#if !editingInfo}
+					<div class="practice-details">
+						<div class="practice-details-title">Your details</div>
+						<dl>
+							<dt>Name</dt>
+							<dd>{data.client.name}</dd>
+							<dt>Email</dt>
+							<dd class:empty-value={valueOrDash(data.client.email) === EMPTY_VALUE}>
+								{valueOrDash(data.client.email)}
+							</dd>
+							<dt>Status</dt>
+							<dd><Badge tone={toneFor(data.client.status)}>{data.client.status}</Badge></dd>
+							<dt>Rate</dt>
+							<dd class:empty-value={data.client.rate === null}>{rateText()}</dd>
+							{#each data.fieldHeadings as heading (heading.id)}
+								{@const text = valueOrDash(data.client.customFields[heading.id])}
+								<dt>{heading.label}</dt>
+								<dd class="multi-line" class:empty-value={text === EMPTY_VALUE}>{text}</dd>
+							{/each}
+						</dl>
+					</div>
+				{:else}
 				<form
 					class="edit-form"
 					method="POST"
@@ -196,6 +256,7 @@
 							await update({ reset: false });
 							if (result.type === 'success') {
 								syncDraftsFromData();
+								editingInfo = false;
 							}
 						};
 					}}
@@ -208,10 +269,14 @@
 						bind:status={editStatus}
 						showEmail={false}
 						{statusOptions}
-						errors={form?.fieldErrors ?? {}}
+						errors={bannerForm?.fieldErrors ?? {}}
 					/>
-					<Button type="submit" variant="primary">Save changes</Button>
+					<div class="form-buttons">
+						<Button type="submit" variant="primary">Save changes</Button>
+						<Button variant="secondary" onclick={cancelEditingInfo}>Cancel</Button>
+					</div>
 				</form>
+				{/if}
 			{:else if tab === 'sessions'}
 				<ClientSessionsList upcoming={data.upcomingSessions} past={data.pastSessions} />
 			{:else if tab === 'payments'}
@@ -392,6 +457,51 @@
 		display: flex;
 		flex-direction: column;
 		gap: 16px;
+	}
+
+	.form-buttons {
+		display: flex;
+		gap: 8px;
+	}
+
+	.practice-details {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		padding: 10px 12px;
+		border: 1px solid var(--border-subtle);
+		border-radius: var(--radius-sm);
+	}
+
+	.practice-details-title {
+		font-size: 13px;
+		font-weight: 700;
+		color: var(--text-secondary);
+	}
+
+	.practice-details dl {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		gap: 4px 12px;
+		margin: 0;
+		font-size: 14px;
+	}
+
+	.practice-details dt {
+		color: var(--text-secondary);
+	}
+
+	.practice-details dd {
+		margin: 0;
+		color: var(--text-primary);
+	}
+
+	.practice-details dd.multi-line {
+		white-space: pre-wrap;
+	}
+
+	.practice-details dd.empty-value {
+		color: var(--text-secondary);
 	}
 
 	.form-error {
